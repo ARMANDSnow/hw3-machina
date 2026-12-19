@@ -34,6 +34,13 @@ ERRORS = {
     "snapshot": "资源快照已变化，请重新生成完整计划。",
     "invalid": "指令超出当前教学案例的支持范围，请修改指令后再试。",
 }
+TOOL_ERRORS = {
+    "timeout": "查询库存与工装超时，请检查教学接口后重新运行。",
+    "network": "库存与工装服务暂时不可达，请恢复连接后重新运行。",
+    "config": "教学接口未接受当前配置，请核对教学服务地址和授权。",
+    "agent": "教学接口拒绝了资源查询，请检查库存与工装服务。",
+    "snapshot": "库存与工装数据不完整或版本不一致，请重新获取。",
+}
 MAX_BODY = 16384
 MAX_RUNS = 64
 RESULT_FIELDS = frozenset({
@@ -188,6 +195,10 @@ class Runs:
                     self.sessions.pop(record["run_id"], None)
                     code = getattr(exc, "code", None)
                     message = ERRORS.get(code) if isinstance(code, str) else None
+                    if getattr(exc, "step", None) == "tools" and isinstance(code, str):
+                        message = TOOL_ERRORS.get(code, message)
+                        if message and record["status"] == "selecting":
+                            message = "尚未向 IST 提交选择。" + message
                     record["error"] = message or "未能完成 IST 调用或结果校验，请复核后重新运行。"
                     if record["status"] == "selecting":
                         record["error"] = "本机未生成 B1。" + record["error"]

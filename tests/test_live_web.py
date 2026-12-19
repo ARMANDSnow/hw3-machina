@@ -459,11 +459,16 @@ class LiveWorkbenchTests(unittest.TestCase):
         assert.equal($("export").disabled,true);
         $("adopt").click();
         await wait(()=>$("events").textContent.includes("正在复查库存和程序版本"));
+        assert.equal($("connection").textContent,"正在复查库存与工装");
+        events.push({message:"库存与工装暂未取齐，2 秒后重新查询整组数据。尚未提交选择"});
+        await wait(()=>$("events").textContent.includes("重新查询整组"));
+        assert.equal($("connection").textContent,"正在复查库存与工装");
         assert.equal($("pair-panel").hidden,true);
         assert.equal($("pair-instruction").textContent,"");
         assert.equal($("export").disabled,true);
         events.push({message:"未收到选择回包，正在只读查询配对状态。不会重复发送选择"});
         await wait(()=>$("events").textContent.includes("未收到选择回包"));
+        assert.equal($("connection").textContent,"正在核对采纳回执");
         assert.equal($("pair-panel").hidden,true);
         events.push({message:"已提交计划员选择。若智能体已暂停，请在同一 IST 对话中发送继续指令"});
         await wait(()=>$("events").textContent.includes("已提交计划员选择")&&!$("pair-panel").hidden);

@@ -56,6 +56,28 @@ class PairExpiryTests(unittest.TestCase):
             time.sleep(.005)
         self.fail("run did not settle")
 
+    def test_failed_resource_read_and_uncertain_write_have_different_messages(self):
+        from ist.gateway import LiveError
+        for step, explanation in (("tools", "查询库存与工装超时"), ("pair", "等待 IST 响应超时")):
+            with self.subTest(step=step):
+                class Unavailable(PendingPair):
+                    def select(self, choice, emit):
+                        self.choices.append(choice)
+                        raise LiveError("timeout", step)
+
+                pair = Unavailable(time.monotonic() + 60)
+                runs = live.Runs(lambda: pair, None)
+                uid = runs.start(self.body)["run_id"]
+                self.assertEqual(self.settled(runs, uid)["status"], "awaiting_choice")
+                runs.select(uid, {"choice": "protect"})
+                record = self.settled(runs, uid)
+                self.assertEqual(record["status"], "failed")
+                self.assertIn(explanation, record["error"])
+                self.assertEqual("尚未向 IST 提交" in record["error"], step == "tools")
+                self.assertIsNone(record["selection"])
+                self.assertEqual(pair.choices, ["protect"])
+                self.assertTrue(pair.closed.is_set())
+
     def test_idle_pair_is_closed_by_timer_and_keeps_the_unconfirmed_plan(self):
         session = PendingPair(time.monotonic() + .1)
         runs = live.Runs(lambda: session, None)

@@ -61,6 +61,63 @@ def synthetic_turn(source, case="conflict", notice=False, choice=""):
 
 
 class InputBoundaryTests(unittest.TestCase):
+    @patch.object(live, "_token", return_value="test-only")
+    @patch.object(live, "fetch_inputs")
+    @patch("ist.live.time")
+    def test_recheck_survives_three_timeouts_and_never_replays_the_choice(self, clock, fetch, _token):
+        clock.monotonic.return_value = 100
+        events, source = [], fixture()
+        fetch.side_effect = [source, TimeoutError("private"), OSError("private"),
+                             TimeoutError("private"), deepcopy(source)]
+        settings = {"transport": "gateway", "tools_url": "mock-service"}
+        with patch.object(live, "_settings", return_value=settings), patch.object(live, "Gateway") as gateway:
+            ask = gateway.return_value.ask
+            ask.side_effect = [synthetic_turn(source), synthetic_turn(source, choice="protect")]
+            session = live.LiveSession()
+            pending = session.run("conflict", False, "", events.append)
+            self.assertEqual(session.select("protect", events.append), adopt(pending, "protect"))
+            self.assertEqual(ask.call_count, 2)
+            self.assertEqual(fetch.call_count, 5)
+            self.assertEqual([c.args[0] for c in clock.sleep.call_args_list], [2, 4, 8])
+            self.assertEqual(sum("重新查询整组" in e for e in events), 3)
+            self.assertFalse(any("private" in e for e in events))
+
+    @patch.object(live, "_token", return_value="test-only")
+    @patch.object(live, "fetch_inputs")
+    @patch("ist.live.time")
+    def test_no_snapshot_retry_or_late_success_can_outlive_the_pair(self, clock, fetch, _token):
+        settings = {"tools_url": "mock-service"}
+        for times, deadline, replies, code, count in (
+            ([100, 101], 101, [fixture()], "expired", 0),
+            ([100, 100, 101], 101, [fixture()], "expired", 1),
+            ([100, 100, 100], 101, [TimeoutError("private")], "timeout", 1),
+            ([100, 100, 100, 103], 103, [TimeoutError("private"), fixture()], "expired", 1),
+        ):
+            with self.subTest(clock=times):
+                clock.monotonic.side_effect = times
+                fetch.reset_mock()
+                fetch.side_effect = replies
+                with self.assertRaises(LiveError) as err:
+                    live._inputs(settings, expires_at=deadline)
+                self.assertEqual(err.exception.code, code)
+                self.assertEqual(fetch.call_count, count)
+
+    @patch.object(live, "_token", return_value="test-only")
+    @patch.object(live, "fetch_inputs", side_effect=TimeoutError("private"))
+    @patch("ist.live.time")
+    def test_read_retries_stop_after_time_window_or_maximum_attempts(self, clock, fetch, _token):
+        clock.monotonic.side_effect = [0, 0, 48, 51, 98]
+        with self.assertRaises(LiveError) as err:
+            live._inputs({"tools_url": "mock-service"})
+        self.assertEqual((err.exception.code, err.exception.step), ("timeout", "tools"))
+        self.assertEqual(fetch.call_count, 2)
+        clock.monotonic.side_effect = None
+        clock.monotonic.return_value = 20
+        fetch.reset_mock()
+        with self.assertRaises(LiveError):
+            live._inputs({"tools_url": "mock-service"})
+        self.assertEqual(fetch.call_count, len(live.SNAPSHOT_DELAYS) + 1)
+
     @patch("ist.live.time.sleep")
     @patch.object(live, "_token", return_value="test-only")
     @patch.object(live, "fetch_inputs")
@@ -100,7 +157,7 @@ class LiveSessionTests(unittest.TestCase):
         self.source = fixture()
         self.events = []
         self.settings = self.enterContext(patch.object(live, "_settings", return_value={"transport": "gateway"}))
-        self.inputs = self.enterContext(patch.object(live, "_inputs", side_effect=lambda _: deepcopy(self.source)))
+        self.inputs = self.enterContext(patch.object(live, "_inputs", side_effect=lambda *a, **kw: deepcopy(self.source)))
         self.gateway = self.enterContext(patch.object(live, "Gateway"))
         self.a2a = self.enterContext(patch.object(live, "A2A"))
 

@@ -691,13 +691,17 @@ records.forEach(addRecord);load(0);
     $("refresh-run").hidden=status!=="interrupted"&&status!=="unavailable";
     $("refresh-run").textContent=id?"重新查询状态":"重新检查服务";
     $("new-run").hidden=!id||pending;
-    const phase=paired&&status==="running"?(run.claimed?"IST 已认领 · 等待候选":
+    const last=run.events?.at(-1)?.message;
+    let phase=paired&&status==="running"?(run.claimed?"IST 已认领 · 等待候选":
       run.code?"等待 IST 配对":"正在获取配对码"):phases[status];
+    if(status==="selecting"&&!run.choiceRecorded&&
+       (last?.includes("正在复查库存和程序版本")||last?.startsWith("库存与工装暂未取齐"))){
+      phase="正在复查库存与工装";
+    }
     $("connection").textContent=phase;
     $("connection").className="badge "+(error?"accent":result?"ok":"muted");
     $("run-label").textContent=caseId?cases[caseId]+(notice?" · MX-N01 v1":" · 无维护通知")+
       (id?" · 运行 "+id.slice(0,8):""):"";
-    const last=run.events?.at(-1)?.message;
     const message=pending?(last&&(!run.code||last!=="IST 配对码 "+run.code)?last:phase+"…"):
       status==="blocked"?"请复核交期和可用设备，重新生成候选。":"";
     if($("run-status").textContent!==message)$("run-status").textContent=message;

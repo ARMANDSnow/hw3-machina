@@ -31,6 +31,37 @@ class ClientInputTests(unittest.TestCase):
             fetch_inputs("http://127.0.0.1", ["WO101,WO104"])
         with self.assertRaises(ValueError):
             fetch_inputs("https://example.org/?token=demo", ["WO101"])
+        with self.assertRaises(ValueError):
+            fetch_inputs("https://example.org", ["WO101", "WO101"])
+
+    @unittest.skipUnless(sdk_available, "install services/requirements.txt")
+    def test_snapshot_transport_errors_are_bounded_sanitized_and_never_redirected(self):
+        for response, expected in (
+            (httpx.Response(302, headers={"Location": "https://other.test/"}), HTTPError),
+            (httpx.Response(401, text="sensitive-body"), HTTPError),
+            (httpx.Response(530, text="sensitive-body"), HTTPError),
+            (httpx.Response(200, content=b"." * 1_000_001), ValueError),
+            (httpx.ConnectError("sensitive-body"), OSError),
+            (httpx.ReadTimeout("sensitive-body"), TimeoutError),
+        ):
+            with self.subTest(error=expected):
+                calls = []
+                def handle(request):
+                    calls.append(request.url.host)
+                    if isinstance(response, Exception):
+                        raise response
+                    return response
+
+                factory = httpx.Client
+                with patch.object(httpx, "Client", side_effect=lambda **kw: factory(
+                        transport=httpx.MockTransport(handle), **kw)), self.assertRaises(expected) as raised:
+                    fetch_inputs("https://tools.test", ["WO101"], "fixture")
+                self.assertEqual(calls, ["tools.test"])
+                self.assertNotIn("sensitive-body", str(raised.exception))
+                self.assertNotIn("fixture", str(raised.exception))
+                if isinstance(response, httpx.Response) and response.status_code >= 300:
+                    self.assertEqual(raised.exception.code, response.status_code)
+                    raised.exception.close()
 
 
 @unittest.skipUnless(sdk_available, "install services/requirements.txt for HTTP + MCP integration")
@@ -69,6 +100,26 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual([r["op_id"] for r in urgent["tooling"]], ["WO104-1", "WO104-2"])
         self.assertNotIn(self.token, repr(urgent))
         self.assertEqual([x["status"] for x in urgent["evidence"]["calls"]], [200, 200, 202, 200, 200])
+
+    def test_pool_is_shared_within_a_snapshot_and_closed_before_the_next_one(self):
+        clients, counts = [], []
+        factory = httpx.Client
+        def create(**kwargs):
+            self.assertFalse(kwargs["follow_redirects"])
+            self.assertFalse(kwargs["trust_env"])
+            calls = []
+            client = factory(**kwargs, event_hooks={"request": [lambda req: calls.append(req.url.path)]})
+            clients.append(client)
+            counts.append(calls)
+            return client
+
+        with patch.object(httpx, "Client", side_effect=create):
+            for item in ("WO101", "WO104"):
+                result = fetch_inputs(self.base, [item], self.token)
+                self.assertEqual(result["inventory"][0]["order_id"], item)
+                self.assertTrue(clients[-1].is_closed)
+        self.assertEqual(len(clients), 2)
+        self.assertEqual(counts, [["/inventory", "/mcp", "/mcp", "/mcp", "/mcp"]] * 2)
 
     def test_official_sdk_discovery_and_errors(self):
         async def scenario():

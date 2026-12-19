@@ -21,6 +21,10 @@ from workflow import baseline_step, propose
 ROOT = Path(__file__).resolve().parents[1]
 ORDERS = ("WO101", "WO102", "WO103", "WO104")
 STRATEGIES = {"urgent": "急件优先", "protect": "保护承诺", "stable": "最少改动"}
+# Delays for a fresh, read-only inventory + tooling snapshot. The last
+# retry can survive a short tunnel reconnection, even on fast HTTP errors.
+SNAPSHOT_DELAYS = (2, 4, 8, 12, 12, 12, 12)
+SNAPSHOT_RETRY_WINDOW = 100
 STAGES = {"inspect": "设备点检", "stock": "物料齐套", "prepare": "生产准备",
           "full": "全量排程", "options": "插单重排与候选校验", "select": "人工采纳与 B1 校验"}
 SENSITIVE = re.compile(r"(?i)https?://|authorization|bearer\s|\bsk-[\w-]{8,}|"
@@ -99,20 +103,31 @@ def choice_prompt(case_id, choice, notice):
             "仅逐字返回本轮工具的 receipt 字段，一行纯文本，不附带解释。不向实际机床派工。")
 
 
-def _inputs(settings):
+def _inputs(settings, emit=None, *, expires_at=None):
     try:
         token = _token()
         # 只读接口短暂中断时整组重查。严禁拼接两次不同查询的部分结果。
-        for attempt in range(3):
+        retry_until = time.monotonic() + SNAPSHOT_RETRY_WINDOW
+        for attempt in range(len(SNAPSHOT_DELAYS) + 1):
+            now = time.monotonic()
+            require(expires_at is None or now < expires_at, "expired", "pair")
+            require(not attempt or now < retry_until, "timeout", "tools")
             try:
                 raw = fetch_inputs(settings["tools_url"], ORDERS, token)
+                require(expires_at is None or time.monotonic() < expires_at, "expired", "pair")
                 break
             except OSError as exc:
                 if isinstance(exc, HTTPError) and exc.code not in (408, 500, 502, 503, 504, 520, 521, 522, 523, 524, 530):
                     raise LiveError("config" if exc.code in (401, 403) else "agent", "tools") from None
-                if attempt == 2:
+                if attempt == len(SNAPSHOT_DELAYS):
                     raise
-                time.sleep(1 + attempt)
+                delay = SNAPSHOT_DELAYS[attempt]
+                next_read = time.monotonic() + delay
+                if next_read >= retry_until or expires_at is not None and next_read >= expires_at:
+                    raise
+                if emit:
+                    emit(f"库存与工装暂未取齐，{delay} 秒后重新查询整组数据。尚未提交选择")
+                time.sleep(delay)
         meta = raw["evidence"]
         evidence = {k: deepcopy(meta[k]) for k in ("snapshot", "order_ids", "protocol", "called", "calls")}
         return {"inventory": raw["inventory"], "tooling": raw["tooling"], "evidence": evidence}
@@ -266,7 +281,7 @@ class LiveSession:
         prompt = initial_prompt(case_id, notice, instruction)
         self.attempted = True
         emit("正在独立查询四张工单的实时库存和工装，供回执复核")
-        source = _inputs(self.settings)
+        source = _inputs(self.settings, emit)
         notice_text = (ROOT / "knowledge/notice.txt").read_text(encoding="utf-8") if notice else ""
         if self.paired:
             emit("已取得独立快照，正在创建 IST 配对任务")
@@ -309,7 +324,7 @@ class LiveSession:
 
     def _accept(self, sample, choice, emit):
         emit("计划员已确认「" + STRATEGIES[choice] + "」，正在复查库存和程序版本")
-        fresh = _inputs(self.settings)
+        fresh = _inputs(self.settings, emit, expires_at=self.pair_deadline)
         for key in ("inventory", "tooling"):
             require(json.dumps(fresh[key], sort_keys=True) == json.dumps(self.source[key], sort_keys=True),
                     "snapshot", key)
@@ -318,6 +333,7 @@ class LiveSession:
             require(sample["notice"]["source"] ==
                     (ROOT / "knowledge/notice.txt").read_text(encoding="utf-8").rstrip("\n"),
                     "snapshot", "notice")
+        emit("库存和工装版本复查一致，正在提交计划员选择")
         if self.paired:
             answer = self.transport.select(choice, emit)
         else:
