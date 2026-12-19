@@ -1,0 +1,50 @@
+{
+  "status": "feasible",
+  "strategy": "full",
+  "operations": [
+    {
+      "op_id": "WO101-1",
+      "order_id": "WO101",
+      "machine_id": "M1",
+      "setup_start": 0,
+      "start": 0,
+      "end": 240
+    },
+    {
+      "op_id": "WO102-1",
+      "order_id": "WO102",
+      "machine_id": "M2",
+      "setup_start": 0,
+      "start": 0,
+      "end": 300
+    },
+    {
+      "op_id": "WO101-2",
+      "order_id": "WO101",
+      "machine_id": "M3",
+      "setup_start": 240,
+      "start": 240,
+      "end": 420
+    },
+    {
+      "op_id": "WO102-2",
+      "order_id": "WO102",
+      "machine_id": "M3",
+      "setup_start": 480,
+      "start": 510,
+      "end": 630
+    },
+    {
+      "op_id": "WO103-1",
+      "order_id": "WO103",
+      "machine_id": "M3",
+      "setup_start": 630,
+      "start": 660,
+      "end": 1020
+    }
+  ],
+  "frozen": [],
+  "changed": [],
+  "scope": [],
+  "reason": ""
+}

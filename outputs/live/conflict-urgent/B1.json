@@ -1,0 +1,254 @@
+{
+  "status": "selected",
+  "case_id": "conflict",
+  "strategy": "urgent",
+  "baseline": {
+    "status": "feasible",
+    "strategy": "full",
+    "operations": [
+      {
+        "op_id": "WO101-1",
+        "order_id": "WO101",
+        "machine_id": "M1",
+        "setup_start": 0,
+        "start": 0,
+        "end": 240
+      },
+      {
+        "op_id": "WO102-1",
+        "order_id": "WO102",
+        "machine_id": "M2",
+        "setup_start": 0,
+        "start": 0,
+        "end": 300
+      },
+      {
+        "op_id": "WO101-2",
+        "order_id": "WO101",
+        "machine_id": "M3",
+        "setup_start": 240,
+        "start": 240,
+        "end": 420
+      },
+      {
+        "op_id": "WO102-2",
+        "order_id": "WO102",
+        "machine_id": "M3",
+        "setup_start": 420,
+        "start": 450,
+        "end": 570
+      },
+      {
+        "op_id": "WO103-1",
+        "order_id": "WO103",
+        "machine_id": "M3",
+        "setup_start": 570,
+        "start": 600,
+        "end": 960
+      }
+    ],
+    "frozen": [],
+    "changed": [],
+    "scope": [],
+    "reason": ""
+  },
+  "plan": {
+    "status": "feasible",
+    "strategy": "urgent",
+    "operations": [
+      {
+        "op_id": "WO101-1",
+        "order_id": "WO101",
+        "machine_id": "M1",
+        "setup_start": 0,
+        "start": 0,
+        "end": 240
+      },
+      {
+        "op_id": "WO102-1",
+        "order_id": "WO102",
+        "machine_id": "M2",
+        "setup_start": 0,
+        "start": 0,
+        "end": 300
+      },
+      {
+        "op_id": "WO101-2",
+        "order_id": "WO101",
+        "machine_id": "M3",
+        "setup_start": 240,
+        "start": 240,
+        "end": 420
+      },
+      {
+        "op_id": "WO104-1",
+        "order_id": "WO104",
+        "machine_id": "M1",
+        "setup_start": 240,
+        "start": 270,
+        "end": 390
+      },
+      {
+        "op_id": "WO104-2",
+        "order_id": "WO104",
+        "machine_id": "M3",
+        "setup_start": 420,
+        "start": 450,
+        "end": 510
+      },
+      {
+        "op_id": "WO102-2",
+        "order_id": "WO102",
+        "machine_id": "M3",
+        "setup_start": 510,
+        "start": 540,
+        "end": 660
+      },
+      {
+        "op_id": "WO103-1",
+        "order_id": "WO103",
+        "machine_id": "M3",
+        "setup_start": 660,
+        "start": 690,
+        "end": 1050
+      }
+    ],
+    "frozen": [
+      "WO101-1",
+      "WO102-1"
+    ],
+    "changed": [
+      "WO102-2",
+      "WO103-1"
+    ],
+    "scope": [
+      "WO102-2",
+      "WO103-1"
+    ],
+    "reason": "",
+    "examined": 8,
+    "truncated": false
+  },
+  "report": {
+    "valid": true,
+    "errors": [],
+    "warnings": [
+      {
+        "code": "LATE",
+        "message": "WO102 预计超期 90 分钟",
+        "order_id": "WO102",
+        "finish": 660,
+        "due": 570,
+        "delay": 90
+      }
+    ],
+    "metrics": {
+      "makespan": 1050,
+      "order_end": {
+        "WO101": 420,
+        "WO102": 660,
+        "WO103": 1050,
+        "WO104": 510
+      },
+      "order_delay": {
+        "WO101": 0,
+        "WO102": 90,
+        "WO103": 0,
+        "WO104": 0
+      },
+      "on_time_count": 3,
+      "order_count": 4,
+      "on_time_rate": 0.75,
+      "original_on_time_rate": 0.6666666666666666,
+      "urgent_delay": 0,
+      "original_late_count": 1,
+      "original_delay": 90,
+      "original_op_count": 5,
+      "change_count": 2,
+      "change_rate": 0.4,
+      "movable_change_rate": 0.6666666666666666,
+      "moved_minutes": 180,
+      "machine_changes": 0,
+      "utilization": 0.21296296296296297,
+      "load_std": 0.0858668379212565,
+      "setup_minutes": 120,
+      "machine_load": {
+        "M1": {
+          "available": 2160,
+          "processing": 360,
+          "setup": 30,
+          "utilization": 0.16666666666666666
+        },
+        "M2": {
+          "available": 2160,
+          "processing": 300,
+          "setup": 0,
+          "utilization": 0.1388888888888889
+        },
+        "M3": {
+          "available": 2160,
+          "processing": 720,
+          "setup": 90,
+          "utilization": 0.3333333333333333
+        },
+        "M4": {
+          "available": 0,
+          "processing": 0,
+          "setup": 0,
+          "utilization": null
+        }
+      },
+      "makespan_delta": 90,
+      "newly_late": [
+        "WO102"
+      ]
+    },
+    "changes": [
+      {
+        "op_id": "WO102-2",
+        "before": {
+          "op_id": "WO102-2",
+          "order_id": "WO102",
+          "machine_id": "M3",
+          "setup_start": 420,
+          "start": 450,
+          "end": 570
+        },
+        "after": {
+          "op_id": "WO102-2",
+          "order_id": "WO102",
+          "machine_id": "M3",
+          "setup_start": 510,
+          "start": 540,
+          "end": 660
+        },
+        "delta_minutes": 90
+      },
+      {
+        "op_id": "WO103-1",
+        "before": {
+          "op_id": "WO103-1",
+          "order_id": "WO103",
+          "machine_id": "M3",
+          "setup_start": 570,
+          "start": 600,
+          "end": 960
+        },
+        "after": {
+          "op_id": "WO103-1",
+          "order_id": "WO103",
+          "machine_id": "M3",
+          "setup_start": 660,
+          "start": 690,
+          "end": 1050
+        },
+        "delta_minutes": 90
+      }
+    ],
+    "frozen": [
+      "WO101-1",
+      "WO102-1"
+    ]
+  },
+  "rule": "MX-06"
+}

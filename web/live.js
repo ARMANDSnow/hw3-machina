@@ -63,8 +63,11 @@
   function showPairing(){
     const {code,status}=run;
     const panel=$("pair-panel"),link=$("pair-link"),instruction=$("pair-instruction");
-    const selecting=status==="selecting";
-    panel.hidden=!paired||!code||!(selecting||(status==="running"&&!run.claimed));
+    // A local click precedes the stock check and the actual choice write.
+    // A paused IST turn can read the decision only after the relay confirms it.
+    const selecting=status==="selecting"&&run.choiceRecorded;
+    const delayed=status==="running"&&run.claimed&&Date.now()-run.claimedAt>=90000;
+    panel.hidden=!paired||!code||run.reconnecting||!(selecting||delayed||(status==="running"&&!run.claimed));
     if(panel.hidden){
       link.removeAttribute("href");
       instruction.textContent=$("pair-code").textContent=$("pair-feedback").textContent="";
@@ -72,16 +75,19 @@
     }
     const text=selecting?
       `请继续智铣工作台配对 ${code}。先调用 exchange_schedule，action=wait。仅当返回 chosen 时，按 choice 调用一次 machina_plan 的 select。已有本次 select 结果就沿用，禁止重复采纳。然后必须再调用 exchange_schedule，action=finish，code=${code}，payload 为 select 的 receipt 原文。收到 done 后才答复已交回。请勿直接在聊天里输出回执。`:
+      delayed?
+      `请继续智铣工作台配对 ${code}。沿用本次 take 的案例、通知和已取得的数据，补齐尚未完成的规则检索、风险、库存和工装查询。从尚未成功的阶段继续 machina_plan 的 inspect、stock、prepare、full、options。使用平台 ReAct 的 TOOL_CALL 格式，每次只调用一个工具，收到真实回包再继续。用 exchange_schedule 的 offer 交回 brief 原文，等待工作台选择。未收到 chosen 不得 select。`:
       `智铣工作台配对 ${code}。请调用 exchange_schedule，action=take，code=${code}，payload 为空，严格执行返回的教学任务。用 offer 交回 brief，只有收到 chosen 才能 select。若仍未选择，请先等待或暂停。`;
-    link.hidden=selecting||!agentURL;
+    link.hidden=selecting||delayed||!agentURL;
     if(link.hidden)link.removeAttribute("href");
     else link.href=agentURL;
     if(instruction.textContent===text)return; // Retain manual selection across polls.
     $("pair-code").textContent=code;
     $("pair-hint").textContent=selecting?
       "正在等候回执。若 IST 已暂停，或只在对话中给出 B1，请将下方指令发回原对话。":
+      delayed?"若 IST 对话已停止且没有交回候选，请把续排指令发回原对话。若仍在运行，请继续等待。":
       "请把下方指令发到 IST 智铣的新对话。已发送则无需重复，回到此页等待候选方案。";
-    $("pair-copy").textContent=selecting?"复制继续指令":"复制配对指令";
+    $("pair-copy").textContent=selecting?"复制继续指令":delayed?"复制续排指令":"复制配对指令";
     $("pair-feedback").textContent="";
     instruction.textContent=text;
   }
@@ -147,7 +153,16 @@
     if(paired)for(const event of events){
       const match=typeof event?.message==="string"&&event.message.match(/^IST 配对码 ([a-f0-9]{12})$/);
       if(match)run.code=match[1];
-      if(event?.message==="IST 已认领本次配对，等待智能体返回候选方案")run.claimed=true;
+      if(event?.message==="IST 已认领本次配对，等待智能体返回候选方案"){
+        run.claimed=true;
+        run.claimedAt??=Date.parse(event.at)||Date.now();
+      }
+      if(typeof event?.message==="string"&&
+         /^(已提交计划员选择|只读查询已核实本轮选择)(。|$)/.test(event.message)){
+        run.choiceRecorded=true;
+      }
+      if(event?.message==="本次状态查询未收到响应，正在重查。不会重复发送选择")run.reconnecting=true;
+      if(event?.message==="已恢复教学接口连接，已读回同一配对的状态")run.reconnecting=false;
     }
   }
 

@@ -129,22 +129,46 @@ class Paired:
                 step="pair_result")
         return data
 
+    def _prepare_connection(self, emit):
+        # This only negotiates the stateless protocol and lists tools. There is
+        # no open, offer or selection until this method returns successfully.
+        for attempt in range(3):
+            try:
+                self._connect()
+                if attempt:
+                    emit("已恢复教学接口连接，尚未提交配对任务")
+                return
+            except LiveError as exc:
+                if (attempt == 2 or exc.code not in ("network", "timeout")
+                        or time.monotonic() + 2 >= self._deadline):
+                    raise
+                if self._client:
+                    self._client.close()
+                    self._client = None
+                time.sleep(1 + attempt)
+
     def _wait(self, emit, choice="", *, uncertain=""):
         # A stalled partner cannot cause another open or choose. Only status is polled.
         errors = 0
         for _ in range(ROUND_SECONDS // POLL_SECONDS):
             remaining = self._deadline - time.monotonic()
             require(remaining > 0, "timeout", "pair")
-            time.sleep(min(POLL_SECONDS, remaining))
+            # A tunnel can take over a minute to re-register. Preserve the
+            # original owner and expiry, and only retry a read on the same job.
+            delay = min(12, POLL_SECONDS * (2 ** min(errors, 3)))
+            time.sleep(min(delay, remaining))
             require(time.monotonic() < self.expires_at, "expired", "pair")
             try:
                 data = self._exchange("status")
+                if errors:
+                    emit("已恢复教学接口连接，已读回同一配对的状态")
                 errors = 0
             except LiveError as exc:
-                if exc.code not in ("timeout", "network") or errors >= 2 or time.monotonic() >= self._deadline:
+                if exc.code not in ("timeout", "network") or time.monotonic() >= self._deadline:
                     raise
                 errors += 1
-                emit("本次状态查询未收到响应，正在重查。不会重复发送选择")
+                if errors == 1:
+                    emit("本次状态查询未收到响应，正在重查。不会重复发送选择")
                 continue
             state = data.get("state")
             if choice:
@@ -186,7 +210,7 @@ class Paired:
         self._state = "opening"
         self._deadline = time.monotonic() + ROUND_SECONDS
         try:
-            self._connect()
+            self._prepare_connection(emit)
             payload = json.dumps({"case_id": case_id, "notice": notice, "instruction": instruction},
                                  ensure_ascii=False, separators=(",", ":"))
             # Open can succeed remotely even if we never receive its response.

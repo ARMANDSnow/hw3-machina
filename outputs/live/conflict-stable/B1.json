@@ -1,0 +1,205 @@
+{
+  "status": "selected",
+  "case_id": "conflict",
+  "strategy": "stable",
+  "baseline": {
+    "status": "feasible",
+    "strategy": "full",
+    "operations": [
+      {
+        "op_id": "WO101-1",
+        "order_id": "WO101",
+        "machine_id": "M1",
+        "setup_start": 0,
+        "start": 0,
+        "end": 240
+      },
+      {
+        "op_id": "WO102-1",
+        "order_id": "WO102",
+        "machine_id": "M2",
+        "setup_start": 0,
+        "start": 0,
+        "end": 300
+      },
+      {
+        "op_id": "WO101-2",
+        "order_id": "WO101",
+        "machine_id": "M3",
+        "setup_start": 240,
+        "start": 240,
+        "end": 420
+      },
+      {
+        "op_id": "WO102-2",
+        "order_id": "WO102",
+        "machine_id": "M3",
+        "setup_start": 420,
+        "start": 450,
+        "end": 570
+      },
+      {
+        "op_id": "WO103-1",
+        "order_id": "WO103",
+        "machine_id": "M3",
+        "setup_start": 570,
+        "start": 600,
+        "end": 960
+      }
+    ],
+    "frozen": [],
+    "changed": [],
+    "scope": [],
+    "reason": ""
+  },
+  "plan": {
+    "status": "feasible",
+    "strategy": "stable",
+    "operations": [
+      {
+        "op_id": "WO101-1",
+        "order_id": "WO101",
+        "machine_id": "M1",
+        "setup_start": 0,
+        "start": 0,
+        "end": 240
+      },
+      {
+        "op_id": "WO102-1",
+        "order_id": "WO102",
+        "machine_id": "M2",
+        "setup_start": 0,
+        "start": 0,
+        "end": 300
+      },
+      {
+        "op_id": "WO101-2",
+        "order_id": "WO101",
+        "machine_id": "M3",
+        "setup_start": 240,
+        "start": 240,
+        "end": 420
+      },
+      {
+        "op_id": "WO104-1",
+        "order_id": "WO104",
+        "machine_id": "M1",
+        "setup_start": 240,
+        "start": 270,
+        "end": 390
+      },
+      {
+        "op_id": "WO102-2",
+        "order_id": "WO102",
+        "machine_id": "M3",
+        "setup_start": 420,
+        "start": 450,
+        "end": 570
+      },
+      {
+        "op_id": "WO103-1",
+        "order_id": "WO103",
+        "machine_id": "M3",
+        "setup_start": 570,
+        "start": 600,
+        "end": 960
+      },
+      {
+        "op_id": "WO104-2",
+        "order_id": "WO104",
+        "machine_id": "M3",
+        "setup_start": 960,
+        "start": 990,
+        "end": 1050
+      }
+    ],
+    "frozen": [
+      "WO101-1",
+      "WO102-1"
+    ],
+    "changed": [],
+    "scope": [],
+    "reason": "",
+    "examined": 8,
+    "truncated": false
+  },
+  "report": {
+    "valid": true,
+    "errors": [],
+    "warnings": [
+      {
+        "code": "LATE",
+        "message": "WO104 预计超期 450 分钟",
+        "order_id": "WO104",
+        "finish": 1050,
+        "due": 600,
+        "delay": 450
+      }
+    ],
+    "metrics": {
+      "makespan": 1050,
+      "order_end": {
+        "WO101": 420,
+        "WO102": 570,
+        "WO103": 960,
+        "WO104": 1050
+      },
+      "order_delay": {
+        "WO101": 0,
+        "WO102": 0,
+        "WO103": 0,
+        "WO104": 450
+      },
+      "on_time_count": 3,
+      "order_count": 4,
+      "on_time_rate": 0.75,
+      "original_on_time_rate": 1,
+      "urgent_delay": 450,
+      "original_late_count": 0,
+      "original_delay": 0,
+      "original_op_count": 5,
+      "change_count": 0,
+      "change_rate": 0,
+      "movable_change_rate": 0,
+      "moved_minutes": 0,
+      "machine_changes": 0,
+      "utilization": 0.21296296296296297,
+      "load_std": 0.0858668379212565,
+      "setup_minutes": 120,
+      "machine_load": {
+        "M1": {
+          "available": 2160,
+          "processing": 360,
+          "setup": 30,
+          "utilization": 0.16666666666666666
+        },
+        "M2": {
+          "available": 2160,
+          "processing": 300,
+          "setup": 0,
+          "utilization": 0.1388888888888889
+        },
+        "M3": {
+          "available": 2160,
+          "processing": 720,
+          "setup": 90,
+          "utilization": 0.3333333333333333
+        },
+        "M4": {
+          "available": 0,
+          "processing": 0,
+          "setup": 0,
+          "utilization": null
+        }
+      },
+      "makespan_delta": 90,
+      "newly_late": []
+    },
+    "changes": [],
+    "frozen": [
+      "WO101-1",
+      "WO102-1"
+    ]
+  },
+  "rule": "MX-06"
+}

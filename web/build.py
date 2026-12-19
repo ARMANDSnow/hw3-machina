@@ -25,16 +25,44 @@ def read_record(path):
     return {"file": path.name, "data": data}
 
 
-def build(paths, destination=HERE / "index.html"):
-    records = [read_record(p) for p in paths]
+def default_records():
+    # Only the checked-in, separately verified archives can supply an IST history.
+    # Explicit input files, even those marked ist_live, are plain schedule records.
+    from web.replay import archives
+    fixed = archives(ROOT / "outputs/live")
+    health = [read_record(ROOT / "outputs" / (name + ".json"))
+              for name in ("health-early", "health-warning", "health-late")]
+    return [fixed["teacher"], fixed["conflict"], *health, fixed["notice"], fixed["combined"]]
+
+
+def rulebook():
+    blocks = (ROOT / "knowledge/rules.txt").read_text(encoding="utf-8").strip().split("\n\n")
+    rules = {}
+    for section in blocks[1:]:
+        heading, body = section.split("\n", 1)
+        number, name, version = heading.split()
+        if number in rules or version != "v1.0" or not body.strip():
+            raise ValueError("规则缺失、重复或版本不一致")
+        rules[number] = {"title": f"{number} · {name} · {version}", "body": body}
+    if list(rules) != [f"MX-{i:02d}" for i in range(1, 9)]:
+        raise ValueError("规则集不完整")
+    return rules
+
+
+def embedded(data):
+    value = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    return value.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
+
+
+def build(paths=None, destination=HERE / "index.html"):
+    records = default_records() if paths is None else [read_record(p) for p in paths]
     if not records:
         raise ValueError("至少需要一份候选记录")
-    payload = json.dumps(records, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    payload = payload.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
     page = (HERE / "template.html").read_text(encoding="utf-8")
     script = "\n".join((HERE / name).read_text(encoding="utf-8")
                        for name in ("workbench.js", "live.js"))
-    page = page.replace("__SCRIPT__", script).replace("__RECORDS__", payload)
+    page = page.replace("__SCRIPT__", script).replace("__RULES__", embedded(rulebook()))
+    page = page.replace("__RECORDS__", embedded(records))
     destination.write_text(page, encoding="utf-8")
     return destination
 
@@ -43,9 +71,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("paths", nargs="*", type=Path)
     ns = parser.parse_args()
-    default = [ROOT / "outputs" / name for name in ("teacher.json", "conflict.json")]
-    for name in ("health-early", "health-warning", "health-late", "notice"):
-        record = ROOT / "outputs" / (name + ".json")
-        if record.exists():
-            default.append(record)
-    print(build(ns.paths or default))
+    print(build(ns.paths or None))

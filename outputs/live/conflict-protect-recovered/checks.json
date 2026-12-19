@@ -28,6 +28,7 @@
     "offer_failures": 1,
     "wait_failures": 0,
     "recovered": true,
+    "planning_resumes": 0,
     "turns": 1,
     "reads": 3,
     "chosen_observations": 1,

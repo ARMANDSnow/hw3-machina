@@ -390,7 +390,7 @@ class LiveWorkbenchTests(unittest.TestCase):
             posts.push([url,JSON.parse(opts.body)]);
             if(url.endsWith("/select")){
               status="selecting";
-              events.push({message:"已提交计划员选择"});
+              events.push({message:"正在复查库存和程序版本"});
             }
             return ok({run_id:input.run_id,status});
           }
@@ -436,12 +436,36 @@ class LiveWorkbenchTests(unittest.TestCase):
         await wait(()=>$("pair-panel").hidden);
         assert.match($("connection").textContent,/已认领/);
         assert.equal($("workspace").hidden,true);
+        // A long model pause must not re-submit the task or claim that a plan already exists.
+        const now=w.Date.now();
+        w.Date.now=()=>now+91000;
+        await wait(()=>!$("pair-panel").hidden);
+        assert.equal($("pair-link").hidden,true);
+        assert.equal($("pair-copy").textContent,"复制续排指令");
+        events.push({message:"本次状态查询未收到响应，正在重查。不会重复发送选择"});
+        await wait(()=>$("pair-panel").hidden);
+        assert.equal($("pair-instruction").textContent,"");
+        events.push({message:"已恢复教学接口连接，已读回同一配对的状态"});
+        await wait(()=>!$("pair-panel").hidden);
+        await $("pair-copy").onclick();
+        assert.ok(copied.includes(code)&&copied.includes("TOOL_CALL")&&copied.includes("未收到 chosen 不得 select"));
+        assert.ok(!copied.includes("action=take"));
+        assert.equal(posts.length,1);
+        assert.equal($("export").disabled,true);
         status="awaiting_choice";
         await wait(()=>!$("workspace").hidden);
         assert.equal($("pair-panel").hidden,true);
         assert.equal(posts.length,1);
         assert.equal($("export").disabled,true);
         $("adopt").click();
+        await wait(()=>$("events").textContent.includes("正在复查库存和程序版本"));
+        assert.equal($("pair-panel").hidden,true);
+        assert.equal($("pair-instruction").textContent,"");
+        assert.equal($("export").disabled,true);
+        events.push({message:"未收到选择回包，正在只读查询配对状态。不会重复发送选择"});
+        await wait(()=>$("events").textContent.includes("未收到选择回包"));
+        assert.equal($("pair-panel").hidden,true);
+        events.push({message:"已提交计划员选择。若智能体已暂停，请在同一 IST 对话中发送继续指令"});
         await wait(()=>$("events").textContent.includes("已提交计划员选择")&&!$("pair-panel").hidden);
         assert.equal($("pair-link").hasAttribute("href"),false);
         assert.equal($("pair-link").hidden,true);
@@ -455,6 +479,8 @@ class LiveWorkbenchTests(unittest.TestCase):
         assert.ok(resume.includes("action=finish，code="+code));
         assert.ok(resume.includes("收到 done"));
         w.close();
+        // A later read can confirm an ambiguous network response without a second choice.
+        events[events.length-1]={message:"只读查询已核实本轮选择。若智能体已暂停，请在同一 IST 对话中发送继续指令"};
         const restored=mount(html,local,request,previous);
         await wait(()=>!restored.$("pair-panel").hidden);
         assert.equal(restored.$("pair-instruction").textContent,resume);
@@ -468,6 +494,33 @@ class LiveWorkbenchTests(unittest.TestCase):
         restored.w.close();
         """, dict(run_id="c"*32, case_id="conflict", notice=False,
                   result=result, selection=adopt(result, "protect")))
+
+    def test_notice_and_conflict_distinguish_existing_delay_from_change(self):
+        notice = (ROOT / "knowledge/notice.txt").read_text(encoding="utf-8")
+        options = dict(run("conflict", notice=notice), mode="ist_live")
+        self.js(r"""
+        const request=async url=>{
+          assert.equal(url,"/api/runs/"+input.run_id);
+          return {ok:true,json:async()=>input};
+        };
+        const {w,$}=mount(page,"http://127.0.0.1:8767/",request,input.run_id);
+        await wait(()=>!$("workspace").hidden);
+        const line=heading=>Array.from($("metrics").querySelectorAll("tr"))
+          .find(row=>row.firstChild.textContent===heading).textContent;
+        assert.match($("warnings").textContent,/插单前已有延期.*WO102 预计超期 60 分钟/);
+        assert.equal(line("原单累计延期"),"原单累计延期60 分钟150 分钟");
+        assert.equal(line("原单延期变化"),"原单延期变化—+90 分钟");
+        assert.equal(line("急件延期"),"急件延期—0 分钟");
+        $("choices").children[1].click();
+        assert.equal(line("原单累计延期"),"原单累计延期60 分钟60 分钟");
+        assert.equal(line("原单延期变化"),"原单延期变化—0 分钟");
+        assert.equal(line("急件延期"),"急件延期—120 分钟");
+        assert.equal($("export").disabled,true);
+        assert.match($("source").textContent,/本次 IST 运行/);
+        assert.doesNotMatch($("trace").textContent,/IST 历史记录/);
+        w.close();
+        """, dict(run_id="e"*32, case_id="conflict", notice=True, status="awaiting_choice",
+                  transport="paired", events=[], result=options, choice=None, selection=None))
 
     def test_pairing_requires_exact_code_and_safe_service_url(self):
         self.js(r"""

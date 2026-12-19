@@ -50,7 +50,7 @@ def _result(row, raw_name, name, params):
     text = row["content"]
     pos = text.find("\n{")
     _check(pos > 0)
-    recoverable = name == "exchange_schedule" and params.get("action") in ("offer", "wait")
+    recoverable = name == "exchange_schedule" and params.get("action") in ("take", "offer", "wait")
     if text.startswith("工具执行失败"):
         _check(raw_name in text.splitlines()[0] and recoverable)
         echoed, _ = _DECODER.raw_decode(text[pos + 1:])
@@ -129,7 +129,7 @@ def _calls(rows):
         raw, name, params = pending.pop(row["metadata"]["tool_call_id"])
         _check(row["name"] == raw)
         has_call = True
-        yield name, params, _result(row, raw, name, params)
+        yield name, params, _result(row, raw, name, params), turn
     _check(finished and not pending and turns)
 
 
@@ -150,10 +150,13 @@ def _pairing(rows, sample, choice):
     code = brief = receipt = None
     phase = "new"
     first, second, seen = [], [], set()
-    offers = failures = choices = reads = wait_failures = 0
+    offers = failures = choices = reads = wait_failures = take_failures = 0
     observed = False
-    for name, args, result in _calls(rows):
+    planning_turns = set()
+    for name, args, result, turn in _calls(rows):
         _check(phase != "done")
+        if not offers:
+            planning_turns.add(turn)
         if name != "exchange_schedule":
             call = {"tool_name": name, "arguments": args, "result": result, "status": "completed"}
             stage = args.get("stage") if name == "machina_plan" else None
@@ -194,6 +197,13 @@ def _pairing(rows, sample, choice):
             observed = observed or state == "chosen"
         if action == "take":
             reads += 1
+            if result is None:
+                # The relay may have received the request while the IST client
+                # lost its response. Only a successful read of that same code
+                # can move the run out of new. No subsequent action is inferred.
+                _check(phase == "new" and not payload)
+                take_failures += 1
+                continue
             _check(not payload and result["case_id"] == sample["case"]["case_id"]
                    and result["notice"] is bool(sample["notice"]))
             if phase in ("new", "claimed", "ready"):
@@ -235,7 +245,9 @@ def _pairing(rows, sample, choice):
     _check(phase == "done" and choices)
     return first, second, brief, receipt, {
         "offer_attempts": offers, "offer_failures": failures, "wait_failures": wait_failures,
-        "recovered": bool(failures or wait_failures),
+        **({"take_failures": take_failures} if take_failures else {}),
+        "recovered": bool(take_failures or failures or wait_failures or len(planning_turns) > 1),
+        "planning_resumes": len(planning_turns) - 1,
         "turns": sum(row["role"] == "user" for row in rows),
         "reads": reads, "chosen_observations": choices, "distinct_choices": 1,
         "owner_choose_writes": None, "select_calls": len(second), "finish_calls": 1,

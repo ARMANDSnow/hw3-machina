@@ -3,6 +3,8 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import re
+import time
+from urllib.error import HTTPError
 
 from ist import login
 from ist.a2a import A2A
@@ -99,10 +101,23 @@ def choice_prompt(case_id, choice, notice):
 
 def _inputs(settings):
     try:
-        raw = fetch_inputs(settings["tools_url"], ORDERS, _token())
+        token = _token()
+        # 只读接口短暂中断时整组重查。严禁拼接两次不同查询的部分结果。
+        for attempt in range(3):
+            try:
+                raw = fetch_inputs(settings["tools_url"], ORDERS, token)
+                break
+            except OSError as exc:
+                if isinstance(exc, HTTPError) and exc.code not in (408, 500, 502, 503, 504, 520, 521, 522, 523, 524, 530):
+                    raise LiveError("config" if exc.code in (401, 403) else "agent", "tools") from None
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
         meta = raw["evidence"]
         evidence = {k: deepcopy(meta[k]) for k in ("snapshot", "order_ids", "protocol", "called", "calls")}
         return {"inventory": raw["inventory"], "tooling": raw["tooling"], "evidence": evidence}
+    except LiveError:
+        raise
     except TimeoutError:
         raise LiveError("timeout", "tools") from None
     except (OSError, RuntimeError):

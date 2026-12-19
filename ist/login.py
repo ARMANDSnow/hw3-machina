@@ -7,7 +7,7 @@ from pathlib import Path
 import stat
 import sys
 from tempfile import NamedTemporaryFile
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -20,6 +20,10 @@ SETTINGS = HOME / "ist.json"
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+
+class _InvalidReply(ValueError):
+    """仅记录响应类型，不向终端打印登录回包。"""
 
 
 def _private(path, directory=False):
@@ -89,16 +93,34 @@ def authenticate(gateway, username, password):
     req = Request(gateway + "/auth/login", json.dumps(dict(username=username, password=password)).encode(),
                   headers={"Content-Type": "application/json", "Accept": "application/json"})
     with build_opener(ProxyHandler({}), _NoRedirect()).open(req, timeout=15) as response:
-        info = json.loads(response.read(65536))
-        if isinstance(info, dict) and "access_token" not in info and "data" in info:
-            info = info["data"]
-        save_session(gateway, info)
+        try:
+            info = json.loads(response.read(65536))
+            if isinstance(info, dict) and "access_token" not in info and "data" in info:
+                info = info["data"]
+            if not isinstance(info, dict):
+                raise _InvalidReply()
+            # Some deployments put the user ID in a nested profile. Never
+            # copy the profile or substitute a user-supplied login name.
+            user = info.get("user")
+            if isinstance(user, dict):
+                nested = user.get("user_id", user.get("id"))
+                if nested is not None:
+                    if "user_id" in info and str(nested) != str(info["user_id"]):
+                        raise _InvalidReply()
+                    info = dict(info, user_id=nested)
+            fields = _fields(info)
+        except (TypeError, ValueError, RecursionError):
+            raise _InvalidReply() from None
+        save_session(gateway, fields)
+        if session_info(gateway) != dict(fields, gateway=gateway):
+            raise OSError("session verification failed")
 
 
 def main():
     if not sys.stdin.isatty():
         print("请在交互式终端中登录。")
         return 1
+    step = "config"
     try:
         gateway = config()["gateway"].rstrip("/")
         print("智铣 · 登录 IST 课程平台")
@@ -112,15 +134,21 @@ def main():
         password = getpass("IST 密码（输入时不显示） ")
         if not password:
             return 1
+        step = "login"
         authenticate(gateway, username, password)
-        print("登录成功。现在可以关闭此窗口，回到智铣工作台。")
+        print("登录成功。本机会话已经回读确认，请在工作台新建排程。")
         return 0
     except HTTPError as exc:
         print("IST 未接受本次登录，HTTP", exc.code)
+    except (URLError, TimeoutError):
+        print("未连上 IST，请检查校园网或交大 VPN。")
+    except _InvalidReply:
+        print("IST 登录响应缺少可验证的用户标识或会话字段。未保存会话。")
     except (KeyboardInterrupt, EOFError):
         print("已取消登录。")
     except (OSError, KeyError, TypeError, ValueError):
-        print("未能建立独立会话，请核对平台配置及校园网连接。")
+        print("本机 IST 配置缺失或权限不正确。" if step == "config"
+              else "本机会话未能写入或回读。请核对 ~/.config/machina 目录权限。")
     return 1
 
 

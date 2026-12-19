@@ -74,6 +74,40 @@ class TestDispatch(unittest.TestCase):
         case["orders"][1]["hard_due"] = False
         self.assertEqual(replan(case, base, event, "stable")["status"], "feasible")
 
+    def test_greedy_deadline_miss_is_not_an_infeasibility_proof(self):
+        case = sample_case(True)
+        case["orders"][2].update(hard_due=True, due=900)
+        # 贪心先钻 WO102，导致 WO103 第 960 分钟完工。优先加工 WO103 可在 810 完工。
+        failed = solve_full(case)
+        self.assertEqual(failed["status"], "unknown")
+        self.assertFalse(failed["operations"])
+        self.assertIn("硬交期", failed["reason"])
+        case["orders"][2]["due"] = 719  # 第 360 分钟到料，加工至少 360 分钟。
+        self.assertEqual(solve_full(case)["status"], "infeasible")
+
+    def test_greedy_machine_dead_end_has_an_alternative(self):
+        case = sample_case()
+        case["horizon"] = 300
+        case["orders"] = case["orders"][:2]
+        for order in case["orders"]:
+            order["operations"] = order["operations"][:1]
+        case["orders"][1]["operations"][0]["machines"] = ["M1"]
+        # WO101 同时可用 M1/M2，但贪心先选 M1 会挤掉 WO102。
+        self.assertEqual(solve_full(case)["status"], "unknown")
+        case["orders"][0]["operations"][0]["machines"] = ["M2"]
+        self.assertEqual(solve_full(case)["status"], "feasible")
+
+    def test_feasible_truncation_and_exact_limit(self):
+        case = sample_case()
+        base = solve_full(case)
+        small = replan(case, base, case["event"], "urgent", limit=1)
+        self.assertEqual(small["status"], "feasible")
+        self.assertTrue(small["truncated"])
+        complete = replan(case, base, case["event"], "urgent")
+        exact = replan(case, base, case["event"], "urgent", limit=complete["examined"])
+        self.assertFalse(exact["truncated"])
+        self.assertEqual(exact, complete)
+
     def test_windows_include_setup_and_grade(self):
         case = sample_case()
         case["machines"][2]["windows"] = [[0, 440], [460, 2160]]
@@ -115,6 +149,13 @@ class TestDispatch(unittest.TestCase):
 
 @unittest.skipUnless(find_spec("ortools"), "可选 CP-SAT 对照实验需要 OR-Tools")
 class TestGlobalOptimization(unittest.TestCase):
+    def test_constraint_solver_recovers_a_greedy_deadline_miss(self):
+        case = sample_case(True)
+        case["orders"][2].update(hard_due=True, due=900)
+        plan = solve_cp(case)
+        self.assertEqual(plan["status"], "feasible")
+        self.assertEqual(indexed(plan)["WO103-1"]["end"], 810)
+
     def test_global_can_resequence_while_local_cannot(self):
         case = sample_case()
         base = solve_cp(case)

@@ -107,6 +107,51 @@ class AuditTests(unittest.TestCase):
         self.assert_error("FROZEN", True)
         self.assert_error("BEFORE_EVENT", True)
 
+    def test_local_cannot_relabel_a_global_resequence(self):
+        # 物理可执行的全局对照，交换 M3 上 WO102 与 WO103 的队列顺序。
+        self.after.update(strategy="global_urgent", scope=["WO102-2"])
+        self.after["operations"][-2:] = [
+            row("WO103-1", "M3", 600, 960, 30), row("WO102-2", "M3", 990, 1110, 30)]
+        self.assertTrue(validate(self.case, self.after, self.base)["valid"])
+        self.after["strategy"] = "urgent"
+        self.assert_error("LOCAL_SEQUENCE", True)
+
+    def test_local_cannot_move_an_original_operation_to_an_eligible_machine(self):
+        self.case["machines"][3].update(available=True, grade=2, windows=[[0, 2160]])
+        self.after.update(strategy="protect", scope=["WO102-2", "WO103-1"])
+        self.after["operations"][-1] = row("WO103-1", "M4", 690, 1050)
+        self.assert_error("LOCAL_MACHINE", True)
+        self.after["strategy"] = "global_protect"
+        self.assertTrue(validate(self.case, self.after, self.base)["valid"])
+
+    def test_declared_scope_cannot_authorize_changes_before_the_insertion(self):
+        self.after = {"strategy": "stable", "operations": deepcopy(self.base["operations"]) + [
+            row("WO104-1", "M1", 270, 390, 30), row("WO104-2", "M3", 990, 1050, 30)]}
+        # 两台机床均在末尾插入，原工序没有受影响的后继。
+        for operation in self.after["operations"]:
+            if operation["machine_id"] == "M3":
+                for field in ("setup_start", "start", "end"):
+                    operation[field] += 1
+        self.assert_error("OUT_OF_SCOPE", True)
+        self.after["scope"] = ["WO101-2", "WO102-2", "WO103-1"]
+        self.assert_error("OUT_OF_SCOPE", True)
+
+    def test_local_propagation_follows_job_edges_to_other_machines(self):
+        # WO104 在 M1 插入，推迟 WO101 的车削，再经工艺约束影响 M3。
+        self.case["event"]["at"] = 0
+        self.case["event"]["order"]["release"] = 0
+        self.base["operations"][0] = row("WO101-1", "M1", 1, 241)
+        for operation in self.base["operations"][2:]:
+            for field in ("setup_start", "start", "end"):
+                operation[field] += 1
+        self.after = {"strategy": "urgent", "operations": [
+            row("WO102-1", "M2", 0, 300), row("WO104-1", "M1", 0, 120),
+            row("WO101-1", "M1", 150, 390, 30), row("WO101-2", "M3", 390, 570),
+            row("WO102-2", "M3", 600, 720, 30), row("WO103-1", "M3", 750, 1110, 30),
+            row("WO104-2", "M3", 1140, 1200, 30)]}
+        report = validate(self.case, self.after, self.base)
+        self.assertTrue(report["valid"], report["errors"])
+
     def test_hard_and_soft_deadlines(self):
         self.case = sample_case(conflict=True)
         r = compare(self.case, self.base, {"urgent": self.after})["reports"]["urgent"]
@@ -130,6 +175,18 @@ class AuditTests(unittest.TestCase):
         self.case["inventory"].pop()
         self.assert_error("NO_STOCK")
 
+    def test_inventory_rejects_negative_reservations_and_invalid_shipments(self):
+        inventory = self.case["inventory"] = [
+            dict(order_id=o["order_id"], material_id=o["order_id"], on_hand=1, reserved=0,
+                 pending_qc=0, required=1, arrivals=[]) for o in self.case["orders"]]
+        for field in ("reserved", "pending_qc"):
+            with self.subTest(field=field):
+                inventory[0].update(on_hand=0, reserved=0, pending_qc=0)
+                inventory[0][field] = -1
+                self.assert_error("STOCK_SNAPSHOT")
+        inventory[0].update(on_hand=1, pending_qc=0, arrivals=[dict(lot_id="L", qty=0, eta=30)])
+        self.assert_error("STOCK_SNAPSHOT")
+
     def test_tooling(self):
         specs = self.case["tooling"] = [
             dict(op_id=r["op_id"], tool_id="T", tool_qty=3, fixture_id="F",
@@ -142,6 +199,19 @@ class AuditTests(unittest.TestCase):
         for spec in specs:
             spec["fixture_qty"] = 1
         self.assert_error("TOOL_CAPACITY")
+
+    def test_duplicate_or_mismatched_tooling(self):
+        specs = self.case["tooling"] = [
+            dict(op_id=r["op_id"], tool_id="T", tool_qty=3, fixture_id="F",
+                 fixture_qty=3, program="NC", required_version="V1", approved_version="V1")
+            for r in self.base["operations"]]
+        specs.append(deepcopy(specs[0]))
+        self.assert_error("TOOL_SNAPSHOT")
+        specs.pop()
+        specs[0]["operation"] = "钻孔"
+        self.assert_error("PROGRAM")
+        specs[0]["operation"] = "车削"
+        self.assertTrue(validate(self.case, self.base)["valid"])
 
     def test_candidates_only_valid_distinct_non_dominated(self):
         stable = {"operations": self.base["operations"] + [

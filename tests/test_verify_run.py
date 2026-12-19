@@ -165,6 +165,29 @@ class VerifyRunTests(unittest.TestCase):
         calls[-3][2]["choice"] = "urgent"
         self.reject(data, b0, b1, trace(calls))
 
+    def test_continue_after_resources_cannot_skip_a_stage_or_auto_approve(self):
+        data, b0, b1, calls = evidence(case="teacher", choice="urgent", flow="immediate")
+        summary = verify(data, b0, b1, trace(calls, split={5}))
+        self.assertEqual(summary["pairing"]["planning_resumes"], 1)
+        self.assertTrue(summary["pairing"]["recovered"])
+        self.assertEqual(summary["pairing"]["offer_failures"], 0)
+        self.assertEqual(summary["pairing"]["select_calls"], 1)
+        self.reject(data, b0, b1, trace(calls[:5] + calls[6:], split={5}))
+
+    def test_lost_claim_requires_successful_same_task_read_before_planning(self):
+        data, b0, b1, calls = evidence(flow="immediate")
+        failed = (PAIR, deepcopy(calls[0][1]), None)
+        rows = trace([failed, *calls], split={1})
+        summary = verify(data, b0, b1, rows)
+        self.assertTrue(summary["pairing"]["recovered"])
+        self.assertEqual(summary["pairing"]["take_failures"], 1)
+        self.assertEqual(summary["pairing"]["select_calls"], 1)
+        self.reject(data, b0, b1, trace([failed, *calls[1:]]))
+        self.reject(data, b0, b1, trace([calls[0], failed, *calls[1:]]))
+        failed[1]["code"] = "fedcba987654"
+        self.reject(data, b0, b1, trace([failed, *calls]))
+        self.safe(summary)
+
     def test_idempotent_offer_can_only_repeat_the_exact_same_candidates(self):
         data, b0, b1, calls = evidence(flow="immediate")
         calls.insert(-2, deepcopy(calls[-3]))

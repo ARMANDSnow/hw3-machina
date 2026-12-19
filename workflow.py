@@ -154,6 +154,22 @@ def adopt(result, strategy):
     if result["status"] != "awaiting_choice" or strategy not in result["evaluation"]["nondominated"]:
         raise ValueError("MX-06 只能选择本次已校验且未被合并的候选")
     case = result["case"]
+    # 采用前从资源行重新计算齐套时间和准备结果，缺少原始证据时不能沿用旧结论。
+    sources = result.get("sources", [])
+    if (len(sources) != 2 or not sources[0].get("snapshot")
+            or sources[0]["snapshot"] != sources[1].get("snapshot")):
+        raise ValueError("MX-06 库存和工装快照缺失或版本不一致")
+    orders = case["orders"] + [case["event"]["order"]]
+    review = deepcopy(orders)
+    for order in review[:-1]:
+        order["release"] = 0
+    review[-1]["release"] = case["event"]["at"]
+    inventory, tooling = case.get("inventory"), case.get("tooling")
+    if not inventory or not tooling:
+        raise ValueError("MX-06 采纳需提供本次库存和工装记录")
+    if (stock_check(review, inventory) != result.get("stock") or review != orders
+            or prepare(case, review, tooling) != result.get("ready")):
+        raise ValueError("MX-06 物料齐套或生产准备已发生变化，需重新排程")
     baseline = solve_full(case)
     if baseline != result["baseline"]:
         raise ValueError("MX-06 全量基线已变化，请重新生成")

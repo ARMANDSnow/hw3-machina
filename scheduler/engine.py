@@ -55,6 +55,25 @@ def _on_time(orders, rows):
                for order in orders)
 
 
+def _dispatch_failure(case, reason):
+    """忽略其他工单的资源竞争和换型，逐单计算最早完工下界。"""
+    for order in case["orders"]:
+        pred = None
+        for op in order["operations"]:
+            choices = [_slot(case, m, (order, op, None), pred, None)
+                       for m in case["machines"] if _eligible(m, op)]
+            slots = [row for row in choices if row]
+            if not slots:
+                return _result("full", [], reason="即使独占机床也无可用时间窗：" + op["op_id"])
+            pred = min(slots, key=lambda row: row["end"])
+        if order.get("hard_due") and pred["end"] > order["due"]:
+            return _result("full", [], reason="最早完工下界已超过硬交期：" + order["order_id"])
+    # 贪心选择可能挡住其他工单，不能由此推断所有分配均无解。
+    result = _result("full", [], reason=reason + "，请尝试约束求解")
+    result["status"] = "unknown"
+    return result
+
+
 def solve_full(case):
     """按最早可开工、交期、完工时间依次派工。仅接收已通过开工检查的工单。"""
     pending = _index(case["orders"])
@@ -73,12 +92,12 @@ def solve_full(case):
                     rank = (row["start"], order["due"], row["end"], oid, m["machine_id"])
                     choices.append((rank, row))
         if not choices:
-            return _result("full", [], reason="规则派工无可用机床或时间窗：" + ", ".join(pending))
+            return _dispatch_failure(case, "当前派工顺序下无可用时间窗：" + ", ".join(pending))
         _, row = min(choices, key=lambda item: item[0])
         done[row["op_id"]] = tails[row["machine_id"]] = row
         pending.pop(row["op_id"])
     if not _on_time(case["orders"], done):
-        return _result("full", [], reason="规则派工未满足硬交期，请尝试约束求解")
+        return _dispatch_failure(case, "当前派工顺序未满足硬交期")
     return _result("full", done.values())
 
 

@@ -104,6 +104,21 @@ class LoginTests(unittest.TestCase):
         with self.assertRaises((OSError, ValueError)):
             login.session_info(GATEWAY)
 
+    def test_nested_user_is_normalized_and_contradictory_account_ids_are_rejected(self):
+        self.configure()
+        nested = dict(self.success)
+        nested["user"] = {"id": nested.pop("user_id"), "profile": "dummy-unused"}
+        self.respond({"data": nested})
+        self.assertEqual(self.cli()[0], 0)
+        previous = self.session.read_bytes()
+        self.assertEqual(login.session_info(GATEWAY)["user_id"], self.success["user_id"])
+        self.assertNotIn(b"dummy-unused", previous)
+        self.respond(dict(nested, user_id="different"))
+        code, msg = self.cli()
+        self.assertEqual(code, 1)
+        self.assertIn("未保存会话", msg)
+        self.assertEqual(previous, self.session.read_bytes())
+
     def test_cancel_and_missing_or_invalid_destination_never_send_credentials(self):
         self.assertEqual(self.cli()[0], 1)
         self.configure()

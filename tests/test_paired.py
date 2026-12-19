@@ -268,6 +268,19 @@ class PairedTests(unittest.TestCase):
                 self.assertEqual(self.actions, ["open", "close"])
                 self.assertFalse(self.events)
 
+    def test_transient_protocol_failure_can_reconnect_before_open_exactly_once(self):
+        def fail_once(_):
+            self.overrides.pop("tools/list")
+            raise httpx.ReadTimeout("private")
+        self.overrides["tools/list"] = fail_once
+        self.queue = [{"state": "offered", "options": "brief"}]
+        session = paired.Paired(URL, TOKEN)
+        self.assertEqual(self.propose(session), "brief")
+        self.assertEqual(sum(data["method"] == "initialize" for _, data in self.requests), 2)
+        self.assertEqual(self.actions, ["open", "status"])
+        self.assertTrue(any("已恢复教学接口连接" in e for e in self.events))
+        session.close()
+
     def test_misrouted_or_impossible_status_cannot_skip_the_planner(self):
         for status in ([{"state": "claimed"}, {"state": "open"}], [{"state": "offered", "options": ""}],
                        [{"state": "done", "receipt": "private"}], [{"state": "chosen", "choice": "urgent"}],
@@ -362,6 +375,38 @@ class PairedTests(unittest.TestCase):
         self.assertEqual(session.propose("conflict", False, "", self.events.append), "brief")
         self.assertEqual(session.select("protect", self.events.append), "receipt")
         self.assertEqual(self.actions, ["open", "status", "status", "choose", "status", "status", "close"])
+
+    def test_tunnel_interruption_keeps_the_original_pair_and_never_replays_a_choice(self):
+        session = paired.Paired(URL, TOKEN)
+        calls = []
+        def exchange(args, owner):
+            calls.append((args["code"], owner))
+            if args["action"] == "status":
+                if self.now < 112 or 125 < self.now < 235:
+                    raise httpx.ReadTimeout("private")
+                if self.now < 125:
+                    return {"state":"offered", "options":"same proposal"}
+                return {"state":"done", "choice":"protect", "receipt":"receipt"}
+            if args["action"] == "choose":
+                self.now = 126
+                return {"state":"chosen", "choice":"protect"}
+            return {"state":{"open":"open","close":"closed"}[args["action"]]}
+        self.exchange = exchange
+        self.assertEqual(self.propose(session), "same proposal")
+        self.assertEqual(session.select("protect", self.events.append), "receipt")
+        self.assertEqual(len(set(calls)), 1)
+        self.assertEqual([a for a in self.actions if a != "status"], ["open", "choose", "close"])
+        self.assertEqual(sum("恢复教学接口连接" in e for e in self.events), 2)
+        self.assertEqual(sum("正在重查" in e for e in self.events), 2)
+        self.assertLess(self.actions.count("status"), 30)
+        self.assertLess(self.now, 250)
+
+    def test_unavailable_relay_stops_at_the_existing_deadline(self):
+        self.overrides["status"] = httpx.Response(530)
+        self.fails("timeout", self.propose, paired.Paired(URL, TOKEN))
+        self.assertEqual(self.now, paired.ROUND_SECONDS)
+        self.assertLess(self.actions.count("status"), 35)
+        self.assertEqual([a for a in self.actions if a != "status"], ["open", "close"])
 
     def test_each_round_stops_at_six_minutes_without_sleeping_in_the_test(self):
         self.fails("timeout", self.propose, paired.Paired(URL, TOKEN))

@@ -61,9 +61,10 @@ def synthetic_turn(source, case="conflict", notice=False, choice=""):
 
 
 class InputBoundaryTests(unittest.TestCase):
+    @patch("ist.live.time.sleep")
     @patch.object(live, "_token", return_value="test-only")
     @patch.object(live, "fetch_inputs")
-    def test_tool_boundary_keeps_only_public_evidence_and_sanitizes_errors(self, fetch, _token):
+    def test_tool_boundary_keeps_only_public_evidence_and_sanitizes_errors(self, fetch, _token, sleep):
         settings = {"tools_url": "mock-service"}
         raw = fixture()
         raw["evidence"].update(base_url="private-endpoint", server={"name": "private-server"})
@@ -78,6 +79,20 @@ class InputBoundaryTests(unittest.TestCase):
                     live._inputs(settings)
                 self.assertEqual(exc.exception.code, code)
                 self.assertNotIn("private", str(exc.exception))
+        fetch.reset_mock()
+        fetch.side_effect = [TimeoutError("private"), raw]
+        self.assertEqual(live._inputs(settings), fixture())
+        self.assertEqual(fetch.call_count, 2)
+        fetch.reset_mock()
+        fetch.side_effect = [live.HTTPError(settings["tools_url"], 530, "private", {}, None), raw]
+        self.assertEqual(live._inputs(settings), fixture())
+        self.assertEqual(fetch.call_count, 2)
+        fetch.reset_mock()
+        fetch.side_effect = live.HTTPError(settings["tools_url"], 401, "private", {}, None)
+        with self.assertRaises(LiveError) as expired:
+            live._inputs(settings)
+        self.assertEqual(expired.exception.code, "config")
+        self.assertEqual(fetch.call_count, 1)
 
 
 class LiveSessionTests(unittest.TestCase):

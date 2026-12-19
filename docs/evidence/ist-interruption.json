@@ -1,0 +1,16 @@
+{
+  "scope": "ist_paired_interrupted",
+  "case": "conflict",
+  "notice": true,
+  "source": "redacted_ist_tool_rows_and_workbench_observation",
+  "selected": false,
+  "dispatch": false,
+  "inventory_http_502": 2,
+  "tooling_http_502": 2,
+  "planner_calls": 0,
+  "exchange_actions": [
+    "take"
+  ],
+  "workbench_options": false,
+  "workbench_B1": false
+}

@@ -1,6 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const records = JSON.parse($("records").textContent);
+const rules = JSON.parse($("rules").textContent);
 const bundled = records.length;
 const strategies = {urgent:"急件优先", protect:"保护承诺", stable:"最少改动"};
 const cases = {teacher:"附件 3 · 原始案例",conflict:"交期冲突",health:"健康监测"};
@@ -35,12 +36,12 @@ function save(data, file){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-let data, strategy, mode="diff", selected=null, imported=false, session=null;
+let data, strategy, mode="diff", selected=null, imported=false, session=null, proofs=null;
 const options=()=>data.evaluation.nondominated;
 const report=()=>data.evaluation.reports[strategy];
 function addRecord({file,data}, index){
   const inspection=data.inspections.find(m=>m.signal),risk=inspection?.signal;
-  const title=data.notice?"维护通知 · "+data.notice.notice_id:cases[data.case.case_id]+
+  const title=data.notice?(data.case.case_id==="conflict"?"交期冲突 + 维护 · ":"维护通知 · ")+data.notice.notice_id:cases[data.case.case_id]+
     (risk?" · "+(risk.flag?(inspection.grade===1?"复检降级":"末段预警"):"早期"):"");
   $("cases").add(new Option(index>=bundled?"导入 · "+file:title, index));
 }
@@ -50,6 +51,8 @@ function load(index){
 }
 function displayRecord(record, preview, liveSession=null){
   data=record.data; imported=preview; session=liveSession;
+  proofs=(!preview&&!liveSession&&record.proofs)||null;
+  $("export-base").hidden=imported;
   selected=session?.selection??null; mode="diff";
   $("steps").replaceChildren();
   strategy=selected?.strategy??session?.choice??session?.preview??data.recommendation.strategy;
@@ -100,8 +103,35 @@ function decisions(){
       locked?"此轮尚未确认 B1。":"等待计划员选择。确认采纳后，本轮方案将锁定。");
     return;
   }
-  $("status").textContent=selected?"已采纳「"+strategies[strategy]+"」，可导出 B1。仅保存在本页，未派工。":
-    imported?"仅预览外部记录。":"等待计划员选择。切换方案或案例后需要重新采纳。";
+  $("status").textContent=selected?"已在本页采纳「"+strategies[strategy]+"」，可导出 B1。未向 IST 发送选择。":
+    imported?"仅预览外部记录。":"离线选择只在本页生效。切换方案或案例后需要重新采纳。";
+}
+function explainOp(op,operations){
+  if(imported)return "";
+  const {event,orders}=data.case, plan=data.candidates[strategy];
+  const order=[...orders,event.order].find(o=>o.order_id===op.order_id);
+  const changes=report().changes.find(c=>c.op_id===op.op_id);
+  const facts=[];
+  if(plan.frozen.includes(op.op_id)){
+    facts.push("MX-05 · 插单时已开工或开始换型，机床和时间均冻结");
+  }else if(mode!=="base"&&changes){
+    facts.push("MX-05 · 受 "+event.order.order_id+" 插入影响，原定 "+clock(changes.before.start)+
+      " 开工，偏移 "+minutes(signed(changes.delta_minutes)));
+  }
+  const previous=operations.find(o=>o.machine_id===op.machine_id&&o.end===op.setup_start);
+  if(previous&&op.setup_start<op.start){
+    facts.push("MX-04 · "+previous.op_id+" 完工后换型 "+minutes(op.start-op.setup_start));
+  }
+  if(data.notice?.machine_id===op.machine_id&&op.setup_start===data.notice.end){
+    facts.push("MX-08 · "+data.notice.notice_id+" 的维护窗口在 "+clock(data.notice.end)+" 结束");
+  }
+  if(order){
+    const end=(mode==="base"?data.baseline_report:report()).metrics.order_end[order.order_id];
+    const slack=order.due-end;
+    facts.push(order.order_id+" 交期 "+clock(order.due)+"，"+
+      (slack<0?"延期 "+minutes(-slack):slack===0?"准时完工":"余量 "+minutes(slack)));
+  }
+  return facts.length?"。"+facts.join("。")+"。":"";
 }
 function gantt(){
   const plan=data.candidates[strategy], base=data.baseline.operations, event=data.case.event;
@@ -146,7 +176,11 @@ function gantt(){
       bar.title=id+" "+names.get(id)+" · "+span(op)+(cls==="frozen"?" · 已冻结":"")+
         (op.start>op.setup_start?" · "+clock(op.setup_start)+" 开始换型":"");
       bar.setAttribute("aria-label",bar.title);
-      bar.onclick=()=>{root.querySelectorAll(".focus").forEach(b=>b.classList.remove("focus"));bar.classList.add("focus");$("focus").textContent=bar.title;};
+      bar.onclick=()=>{
+        root.querySelectorAll(".focus").forEach(b=>b.classList.remove("focus"));
+        bar.classList.add("focus");
+        $("focus").textContent=bar.title+explainOp(op,operations);
+      };
       track.append(bar);
     }
     const line=el("span","event");line.style.left=pos(event.at);track.append(line);
@@ -167,15 +201,32 @@ function analysisPanel(){
     ["最后完工",clock(a.makespan),clock(b.makespan)],
     ["按期交付",a.on_time_count+"/"+a.order_count,b.on_time_count+"/"+b.order_count],
     ["原单按期率",pct(a.original_on_time_rate),pct(b.original_on_time_rate)],
+    ["原单累计延期",minutes(a.original_delay),minutes(b.original_delay)],
+    ["原单延期变化","—",minutes(signed(b.original_delay-a.original_delay))],
+    ["急件延期","—",minutes(b.urgent_delay)],
     ["设备利用率",pct(a.utilization),pct(b.utilization)],
     ["负载标准差",pct(a.load_std),pct(b.load_std)],
     ["换型耗时",minutes(a.setup_minutes),minutes(b.setup_minutes)]
   ]);
-  $("warnings").textContent=[...r.errors,...r.warnings].map(w=>w.message).join(" · ")||"没有记录到违规或延期。";
+  const previous=data.baseline_report.warnings?.filter(w=>w.code==="LATE").map(w=>w.message)||[];
+  const prefix=previous.length?"插单前已有延期（"+previous.join("、")+"）。当前方案中，":"";
+  $("warnings").textContent=prefix+([...r.errors,...r.warnings].map(w=>w.message).join(" · ")||"没有记录到违规或延期。");
 }
 function evidence(){
   const signals=data.inspections.some(m=>m.signal);
   const trace=$("trace");trace.replaceChildren();
+  const proof=proofs?.[strategy];
+  if(proofs){
+    trace.append(el("strong","","IST 历史记录 · "+strategies[strategy]));
+    if(proof){
+      trace.append(el("p","note trace",
+        "核对 "+proof.rules.length+" 条规则、"+proof.inventory_orders+" 张工单库存和 "+proof.tooling_operations+" 道工序的工装。\n"+
+        "晚期振动样本得分 "+proof.risk.toFixed(4)+"，仅提示复检。\n"+
+        "历史会话共 "+proof.turns+" 轮"+(proof.recovered?"，曾恢复执行":"")+"。服务端记录 "+proof.choice_writes+" 次选择、"+proof.finish_writes+" 次回执。"));
+    }else{
+      trace.append(el("p","note","该方案曾作为候选返回。归档中没有这项选择的 IST 采纳回执。"));
+    }
+  }
   const affected=mid=>data.candidates[strategy].operations.filter(o=>o.machine_id===mid).map(o=>o.op_id).join("、")||"无";
   for(const m of data.inspections.filter(m=>m.signal)){
     const signal=m.signal;
@@ -196,12 +247,21 @@ function evidence(){
   const opened=Array.from(root.children).map(d=>d.open);
   root.replaceChildren();
   $("source").textContent=(session?"本次 IST 运行与独立校验":imported?"导入文件中的运行记录":
+    proofs?"IST 实测回放，当前未调用平台":
     data.mode==="local_http_mcp"?"记录来源 · 本机 HTTP 与 MCP 调用":"记录来源 · 已保存的接口输入")+"。点击各步核对明细。";
   function step(n,title,tag,lines,details){
     const d=el("details"),head=el("summary");
     d.open=opened[n-1]??(n===1);
     head.append(el("span","num","0"+n),el("strong","",title),el("span","tag",tag));d.append(head);
     lines.forEach(s=>d.append(el("p","note",s)));
+    if(!imported&&data.case.case_id!=="health"){
+      const links=[[],data.notice?["MX-01","MX-08"]:["MX-01"],["MX-02"],["MX-03"],["MX-04"],["MX-05","MX-06"],["MX-07"]];
+      for(const code of links[n]){
+        const rule=el("details");
+        rule.append(el("summary","muted",rules[code].title),el("p","note",rules[code].body));
+        d.append(rule);
+      }
+    }
     const raw=el("details");raw.append(el("summary","muted","原始记录"),el("pre","",JSON.stringify(details,null,2)));d.append(raw);
     root.append(d);
   }
@@ -227,14 +287,15 @@ $("cases").onchange=e=>load(Number(e.target.value));
 $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;gantt();});
 $("adopt").onclick=choose;
 // Link live exports to the run label while preserving the verified JSON unmodified.
-const fileId=()=>session?"."+session.id.slice(0,8):"";
+const fileId=()=>session?"."+session.id.slice(0,8):".offline";
 $("export").onclick=()=>{
   if($("workspace").hidden||!selected||selected.strategy!==strategy)return;
   if(session&&(session.status!=="selected"||selected!==session.selection))return;
   save(selected,data.case.case_id+fileId()+"."+strategy+".selected.json");
 };
 $("export-base").onclick=()=>{
-  if(session&&!$("export-base").hidden)save(data.baseline,data.case.case_id+fileId()+".B0.json");
+  if(!imported&&!$("workspace").hidden&&!$("export-base").hidden)
+    save(data.baseline,data.case.case_id+fileId()+".B0.json");
 };
 $("save").onclick=()=>{if(!$("save").hidden)save(data,"machina"+fileId()+".record.json");};
 function validateRecord(d){

@@ -1,0 +1,48 @@
+{
+  "basis": "single_active_pair_in_window",
+  "time_zone": "UTC",
+  "successful_choice_writes": 1,
+  "successful_finish_writes": 1,
+  "events": [
+    {
+      "time": "2026-12-19T13:19:26.982+00:00",
+      "action": "open",
+      "state": "open"
+    },
+    {
+      "time": "2026-12-19T13:21:11.937+00:00",
+      "action": "take",
+      "state": "claimed"
+    },
+    {
+      "time": "2026-12-19T13:22:56.722+00:00",
+      "action": "offer",
+      "state": "offered"
+    },
+    {
+      "time": "2026-12-19T13:23:04.335+00:00",
+      "action": "offer",
+      "state": "offered"
+    },
+    {
+      "time": "2026-12-19T13:23:06.350+00:00",
+      "action": "choose",
+      "state": "chosen"
+    },
+    {
+      "time": "2026-12-19T13:23:09.369+00:00",
+      "action": "wait",
+      "state": "chosen"
+    },
+    {
+      "time": "2026-12-19T13:23:18.076+00:00",
+      "action": "finish",
+      "state": "done"
+    },
+    {
+      "time": "2026-12-19T13:23:20.258+00:00",
+      "action": "close",
+      "state": "closed"
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "scope": "独立静态 FJSP 对照，不能用于衡量 IST 排程或插单算法的性能。",
+  "objective": "最小化最大完工时间 Cmax，单位沿用算例。所有工件零时刻可用，工序不可中断，每道工序选择一台允许的机床并采用对应工时，工艺顺序固定，每台机床同时最多加工一道工序。",
+  "excluded": [
+    "交期",
+    "换型",
+    "停机日历",
+    "库存",
+    "插单",
+    "计划扰动"
+  ],
+  "dispatch": "按最早开工、最早完工、工件号、工序号、机床号依次排序，追加到机床队尾。",
+  "cp_sat": "各候选机床使用可选区间，恰选一个。未输入目录参考值或贪心解。",
+  "units": {
+    "gap_to_catalog": "(Cmax - catalog_optimum) / catalog_optimum",
+    "gap_to_bound": "(Cmax - lower_bound) / Cmax",
+    "utilization": "processing_time / (machines * Cmax)",
+    "elapsed_seconds": "单次本机计时，包含建模和结果提取，不含下载、解析与独立校验。"
+  },
+  "source": {
+    "revision": "ac4c3402312bfbeafcf4472d78be567d4e6b46ab",
+    "repository": "https://github.com/SchedulingLab/fjsp-instances/tree/ac4c3402312bfbeafcf4472d78be567d4e6b46ab",
+    "catalog": "https://github.com/SchedulingLab/fjsp-instances/blob/ac4c3402312bfbeafcf4472d78be567d4e6b46ab/instances.json",
+    "format": "https://github.com/SchedulingLab/fjsp-instances/blob/ac4c3402312bfbeafcf4472d78be567d4e6b46ab/README.md",
+    "data_root": "https://raw.githubusercontent.com/SchedulingLab/fjsp-instances/ac4c3402312bfbeafcf4472d78be567d4e6b46ab/",
+    "original_study": "https://doi.org/10.1007/BF02023073",
+    "reference": "仅作同版本目录 optimum 字段对照。最优性由本次 CP-SAT 状态与下界判断。",
+    "sha256": {
+      "instances.json": "0943429dcae036607067b11ae2e0eb4f0960c7dd6c9ef572e23eb2fa96325c1a",
+      "brandimarte/mk01.txt": "449ada8093e03a84bf2255fa2a1673ccbc80cce7b82e855c5216533a330751ff",
+      "brandimarte/mk03.txt": "0eb4b563ac5d635c0229769184ab8959f24cc78c725a1277a1e6a2d7bc7f4228"
+    }
+  },
+  "environment": {
+    "python": "3.12.13",
+    "ortools": "9.15.6755",
+    "os": "Darwin",
+    "machine": "arm64",
+    "workers": 1,
+    "seed": 2026,
+    "cp_time_limit_seconds_per_case": 45
+  },
+  "cases": {
+    "mk01": {
+      "path": "brandimarte/mk01.txt",
+      "jobs": 10,
+      "machines": 6,
+      "operations": 55,
+      "alternatives": 115,
+      "flexible_operations": 39,
+      "machine_dependent_durations": 34,
+      "catalog_optimum": 40,
+      "dispatch": {
+        "valid": true,
+        "makespan": 55,
+        "processing_time": 174,
+        "utilization": 0.527273,
+        "elapsed_seconds": 0.000122,
+        "gap_to_catalog": 0.375
+      },
+      "cp_sat": {
+        "valid": true,
+        "makespan": 40,
+        "processing_time": 174,
+        "utilization": 0.725,
+        "status": "OPTIMAL",
+        "lower_bound": 40.0,
+        "branches": 2205,
+        "conflicts": 34,
+        "deterministic_time": 0.005165,
+        "gap_to_bound": 0.0,
+        "elapsed_seconds": 0.065608,
+        "gap_to_catalog": 0.0
+      }
+    },
+    "mk03": {
+      "path": "brandimarte/mk03.txt",
+      "jobs": 15,
+      "machines": 8,
+      "operations": 150,
+      "alternatives": 451,
+      "flexible_operations": 130,
+      "machine_dependent_durations": 130,
+      "catalog_optimum": 204,
+      "dispatch": {
+        "valid": true,
+        "makespan": 268,
+        "processing_time": 1163,
+        "utilization": 0.542444,
+        "elapsed_seconds": 0.000472,
+        "gap_to_catalog": 0.313725
+      },
+      "cp_sat": {
+        "valid": true,
+        "makespan": 204,
+        "processing_time": 1393,
+        "utilization": 0.853554,
+        "status": "OPTIMAL",
+        "lower_bound": 204.0,
+        "branches": 65310,
+        "conflicts": 740,
+        "deterministic_time": 0.258895,
+        "gap_to_bound": 0.0,
+        "elapsed_seconds": 2.77949,
+        "gap_to_catalog": 0.0
+      }
+    }
+  }
+}

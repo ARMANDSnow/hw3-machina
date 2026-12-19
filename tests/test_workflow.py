@@ -145,6 +145,29 @@ class WorkflowTests(unittest.TestCase):
         selected["baseline"]["operations"].clear()
         self.assertEqual(pending, before)
 
+    def test_adoption_rechecks_evidence_not_just_machine_times(self):
+        saved = demo.run("conflict")
+        for issue in ("inventory", "tooling", "invalid_pool", "duplicate", "method", "snapshot",
+                      "sources", "ready", "stock", "stale_eta"):
+            with self.subTest(issue=issue), self.assertRaises(ValueError):
+                data = deepcopy(saved)
+                case = data["case"]
+                if issue in ("inventory", "tooling"):
+                    case.pop(issue)
+                elif issue == "invalid_pool":
+                    case["inventory"][0].update(on_hand=0, reserved=-1)
+                elif issue == "duplicate":
+                    case["tooling"].append(case["tooling"][0])
+                elif issue == "method":
+                    case["tooling"][0]["operation"] = "错误工艺"
+                elif issue == "snapshot":
+                    data["sources"][-1]["snapshot"] = "inconsistent"
+                elif issue == "stale_eta":
+                    case["inventory"][2]["arrivals"][0]["eta"] -= 15
+                else:
+                    data.pop(issue)
+                adopt(data, "urgent")
+
     def test_notice_changes_only_this_run(self):
         original = demo.run("teacher")
         notice = (demo.ROOT / "knowledge" / "notice.txt").read_text(encoding="utf-8")

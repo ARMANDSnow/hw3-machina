@@ -37,7 +37,9 @@ def _inventory_checks(orders, rows, inventory, errors):
         seen.add(oid)
         stock = item["on_hand"] - item["reserved"] - item["pending_qc"]
         arrivals = {a["lot_id"]: (a["eta"], a["qty"]) for a in item["arrivals"]}
-        if (len(arrivals) != len(item["arrivals"]) or stock < 0 or item["required"] <= 0
+        if (len(arrivals) != len(item["arrivals"]) or item["required"] <= 0
+                or min(stock, item["reserved"], item["pending_qc"]) < 0
+                or any(a["qty"] <= 0 for a in item["arrivals"])
                 or pools.setdefault(key, (stock, arrivals)) != (stock, arrivals)):
             errors.append(_issue("STOCK_SNAPSHOT", f"{key} 批次重复、数量异常或库存快照不一致", active[oid]))
             continue
@@ -54,8 +56,10 @@ def _inventory_checks(orders, rows, inventory, errors):
                 errors.append(_issue("STOCK_SHORT", f"{key} 开工时累计缺少 {used - supplied} 件", active[oid]))
 
 
-def _tooling_checks(rows, tooling, errors):
+def _tooling_checks(rows, tooling, expected, errors):
     by_id = {t["op_id"]: t for t in tooling}
+    if len(by_id) != len(tooling):
+        errors.append(_issue("TOOL_SNAPSHOT", "同一道工序有重复的工装记录"))
     capacity, timeline = {}, defaultdict(list)
     for oid, row in rows.items():
         spec = by_id.get(oid)
@@ -65,6 +69,8 @@ def _tooling_checks(rows, tooling, errors):
         if (not spec.get("program") or not spec.get("required_version")
                 or spec["required_version"] != spec.get("approved_version")):
             errors.append(_issue("PROGRAM", "数控程序缺失或批准版本与要求不一致", row))
+        if "operation" in spec and spec["operation"] != expected[oid][1].get("name"):
+            errors.append(_issue("PROGRAM", "工装记录中的工艺与工序不符", row))
         for kind in ("tool", "fixture"):
             resource = (kind, spec[kind + "_id"])
             qty = spec[kind + "_qty"]
@@ -108,10 +114,38 @@ def _machine_checks(case, machines, rows, errors):
     return loads
 
 
-def _changes(baseline, event, plan, rows, errors):
+def _local_scope(orders, old, rows, errors):
+    """从实际工序和基线重建 MX-05 的局部调整范围，不依赖求解器标注。"""
+    prior = {}
+    for order in orders:
+        steps = order["operations"]
+        for prev, op in zip(steps, steps[1:]):
+            prior[op["op_id"]] = prev["op_id"]
+    # 工艺边和机床边都从较早开工的工序指向较晚者，按开工时间扫描即可传播。
+    affected, machines, last = set(), set(), {}
+    for row in sorted(rows.values(), key=lambda r: r["start"]):
+        oid, mid = row["op_id"], row["machine_id"]
+        if oid not in old:
+            machines.add(mid)
+            continue
+        if mid != old[oid]["machine_id"]:
+            errors.append(_issue("LOCAL_MACHINE", "局部重排改变了原工序机床", row))
+        if old[oid]["start"] <= last.get(mid, -1):
+            errors.append(_issue("LOCAL_SEQUENCE", "局部重排改变了原机床队列的相对顺序", row))
+        last[mid] = old[oid]["start"]
+        if mid in machines or prior.get(oid) in affected:
+            affected.add(oid)
+            machines.add(mid)
+    return affected
+
+
+def _changes(orders, baseline, event, plan, rows, errors):
     at = event["at"]
     old = {r["op_id"]: r for r in baseline["operations"]}
     scope = set(plan["scope"]) if "scope" in plan else None
+    if plan.get("strategy") not in ("global_urgent", "global_protect", "global_stable"):
+        local = _local_scope(orders, old, rows, errors)
+        scope = local if scope is None else scope & local
     changes, frozen = [], []
     for oid, row in rows.items():
         before = old.get(oid)
@@ -248,9 +282,9 @@ def validate(case, plan, baseline=None, event=None):
     if "inventory" in case:
         _inventory_checks(orders, rows, case["inventory"], errors)
     if "tooling" in case:
-        _tooling_checks(rows, case["tooling"], errors)
+        _tooling_checks(rows, case["tooling"], expected, errors)
     if baseline is not None:
-        result["changes"], result["frozen"] = _changes(baseline, event, plan, rows, errors)
+        result["changes"], result["frozen"] = _changes(orders, baseline, event, plan, rows, errors)
     metrics = _indicators(orders, urgent_id, rows, loads, result["changes"], result["frozen"], warnings, errors)
     if not errors:
         result.update(valid=True, metrics=metrics)

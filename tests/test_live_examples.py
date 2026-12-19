@@ -53,7 +53,45 @@ class LiveExamples(unittest.TestCase):
         left = ROOT / "conflict-protect-recovered"
         right = ROOT / "conflict-urgent-recovered"
         self.assertEqual(read(left, "options"), read(right, "options"))
-        for folder, expected in ((left, (60, 0, 1, 90)), (right, (0, 90, 2, 180))):
+        stable = ROOT / "conflict-stable"
+        self.assertEqual(read(left, "options"), read(stable, "options"))
+        for folder, expected in ((left, (60, 0, 1, 90)), (right, (0, 90, 2, 180)),
+                                 (stable, (450, 0, 0, 0))):
             metrics = read(folder, "B1")["report"]["metrics"]
             self.assertEqual(tuple(metrics[field] for field in
                                    ("urgent_delay", "original_delay", "change_count", "moved_minutes")), expected)
+
+    def test_maintenance_only_moves_work_after_the_blocked_hour(self):
+        normal = ROOT / "teacher-control-recovered"
+        notice = ROOT / "teacher-maintenance"
+        self.assertIsNone(read(normal, "options")["notice"])
+        self.assertEqual(read(notice, "options")["notice"]["notice_id"], "MX-N01")
+        for source in ("B0", "B1"):
+            def rows(folder):
+                data = read(folder, source)
+                return {op["op_id"]: op for op in data.get("plan", data)["operations"]}
+            prev, after = rows(normal), rows(notice)
+            self.assertEqual(prev.keys(), after.keys())
+            for op_id, op in prev.items():
+                delay = 60 if op["machine_id"] == "M3" and op["setup_start"] >= 420 else 0
+                expected = {**op, **{field: op[field] + delay for field in ("setup_start", "start", "end")}}
+                self.assertEqual(after[op_id], expected)
+            self.assertEqual(read(notice, "checks")[source]["makespan"],
+                             read(normal, "checks")[source]["makespan"] + 60)
+
+    def test_separate_successful_write_log_has_one_choice_before_one_completion(self):
+        logs = list(ROOT.glob("*-service.json"))
+        self.assertGreaterEqual(len(logs), 4)
+        for path in logs:
+            with self.subTest(path=path.name):
+                doc = json.loads(path.read_text())
+                self.assertEqual(doc["basis"], "single_active_pair_in_window")
+                times = [row["time"] for row in doc["events"]]
+                self.assertEqual(times, sorted(times))
+                self.assertTrue(all(set(row) == {"time", "action", "state"} for row in doc["events"]))
+                self.assertEqual([(row["action"], row["state"]) for row in doc["events"]
+                                  if row["action"] not in ("take", "offer", "wait")],
+                                 [("open", "open"), ("choose", "chosen"),
+                                  ("finish", "done"), ("close", "closed")])
+                paired = read(ROOT / path.name.removesuffix("-service.json"), "checks")["pairing"]
+                self.assertEqual((paired["select_calls"], paired["finish_calls"]), (1, 1))
