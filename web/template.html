@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>智铣 · 插单决策</title>
+<style>
+:root{--bg:#faf9f6;--ink:#292925;--dim:#686860;--line:#deddd5;--accent:#ab492e;--clay:#d97757;--soft:#f6eae3;--ok:#266552;--serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;--mono:ui-monospace,"SF Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+button,select,.import{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:7px;background:transparent;padding:7px 13px}
+button:hover,select:hover,.import:hover{background:#efede6}button:disabled{opacity:.43;cursor:not-allowed}
+button:focus-visible,select:focus-visible,.import:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+header,.row,.actions,.tabs,.label{display:flex;align-items:center;gap:10px}
+header{padding:17px 3vw;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font:600 23px var(--serif);letter-spacing:-.6px;display:flex;align-items:center;gap:8px}
+.brand svg{color:var(--clay)}.badge{font-size:12px;color:var(--ok);padding-left:13px;border-left:1px solid var(--line)}
+.row{justify-content:space-between;flex-wrap:wrap}.actions{flex-wrap:wrap}.push{margin-left:auto}
+#file{position:absolute;width:1px;height:1px;opacity:0}select{max-width:230px}
+main{max-width:1550px;margin:auto;padding:32px 4vw 72px}
+h1,h2,p{margin:0}h1,h2{font-family:var(--serif);font-weight:600}h1{font-size:clamp(26px,3vw,38px);letter-spacing:-.5px;line-height:1.35;margin:6px 0}
+h2{font-size:20px}.meta,small,.muted{color:var(--dim);font-size:12px}.meta{letter-spacing:1.1px;font-family:var(--mono)}
+strong{font-weight:600}.accent{color:var(--accent)}.ok{color:var(--ok)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 268px;gap:32px;margin-top:25px}
+aside{border-left:1px solid var(--line);padding-left:22px}section{min-width:0}
+details{border-bottom:1px solid var(--line);padding:13px 0}summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;font-size:14px}summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--dim);margin-left:auto}details[open]>summary:after{content:"−"}
+.num{font:12px var(--mono);color:var(--accent)}.tag{color:var(--ok);background:#e6eee8;border-radius:4px;padding:2px 5px;font-size:11px}
+.note{margin:9px 0;color:var(--dim);font-size:13px;overflow-wrap:anywhere;white-space:pre-line}.trace{border-left:2px solid var(--clay);padding-left:10px;color:var(--ink)}
+.primary{background:var(--ink);color:white;border-color:var(--ink)}.primary:hover{background:#484741}.tabs{gap:2px;font-size:12px;background:#efece6;padding:3px;border-radius:7px}.tabs button{padding:4px 10px;border:none}.tabs .on{background:white;box-shadow:0 1px 3px #26251f1a}
+.scroller{overflow:auto}.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px;margin-top:13px}
+.choice{position:relative;display:block;padding:13px 15px;text-align:left;background:#fdfcf9;border-radius:9px}
+.choice.on{background:var(--soft);border-color:var(--clay);box-shadow:inset 0 0 0 .5px var(--clay)}
+.choice .title{font-weight:600;font-size:15px}.choice .label{font-size:12px;color:var(--dim);justify-content:space-between}
+.value{display:block;margin:7px 0 2px;font-size:18px;letter-spacing:-.2px}.value b{font-family:var(--mono)}
+.verdict{margin-top:13px;border-left:2px solid var(--clay);padding-left:12px}.block{padding-top:21px;margin-top:20px;border-top:1px solid var(--line)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:9px 0 12px;font-size:12px;color:var(--dim)}
+.key:before{content:"";display:inline-block;vertical-align:middle;width:11px;height:9px;margin-right:5px;border-radius:2px;background:var(--color)}
+.timeline{min-width:720px;padding:0 30px 0 0}.lane{display:grid;grid-template-columns:68px 1fr;align-items:center;border-bottom:1px solid #e8e5df}
+.machine{font:12px var(--mono)}.track{position:relative;height:45px;background:repeating-linear-gradient(to right,#dfddd680 0 1px,transparent 1px var(--grid))}
+.ticks{height:26px;position:relative}.tick{position:absolute;top:4px;transform:translateX(-50%);font:12px var(--mono);color:var(--dim)}
+.bar,.ghost,.setup,.down{position:absolute;top:7px;height:28px;border:0;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.midnight{color:var(--accent);white-space:nowrap}
+.bar{z-index:3;font:12px var(--mono);padding:0 2px;background:#d7e1dc;color:#234c43;transition:all .2s}.bar:hover,.bar.focus{outline:2px solid var(--ink);outline-offset:1px;background:#c1d7ce}
+.bar.new{background:#b55436;color:#fff}.bar.changed{background:#f4d6bd;color:#703619}.bar.frozen{color:white;background:#49605b}
+.ghost{top:1px;height:4px;background:#a99383}.setup,.down{background:repeating-linear-gradient(120deg,#d3d0c8 0 2px,transparent 2px 5px);border-radius:0}
+.down{color:#675c53;background-color:#efede8;font-size:12px;line-height:28px;text-align:center}
+.event{position:absolute;height:100%;border-left:1px dashed var(--clay);pointer-events:none;z-index:2;top:0}
+#focus{min-height:23px;margin-top:11px;font-size:13px}
+table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap;font-size:13px}th,td{border-bottom:1px solid var(--line);font-weight:400;padding:10px 13px 10px 0}th{color:var(--dim);font-size:12px}
+pre{overflow:auto;padding:12px;background:#f2efe9;font:11px/1.6 var(--mono);max-height:320px}
+aside pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#warning:not(:empty){background:var(--soft);color:var(--accent);padding:12px 4vw}
+@media(min-width:1031px) and (max-height:860px){main{padding-top:19px}.layout{margin-top:16px}.block{padding-top:13px;margin-top:13px}header{padding-block:12px}.choice{padding-block:10px}.note{margin-block:7px}}
+@media(max-width:1030px){.layout{grid-template-columns:1fr}aside{border-left:none;padding:0}.push{margin-left:0}header{justify-content:space-between}}
+@media(max-width:620px){main{padding:20px 16px}header{padding:13px 16px}.badge{border:0;padding:0}.actions{gap:6px}.choices{grid-template-columns:1fr}.choice{padding:10px}.value{font-size:16px}button,select,.import{font-size:13px;padding:7px 9px}select{max-width:160px}.legend{gap:9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 27V6l9 9v12M12 15l9-9v21M21 15l8-8v20"/></svg>Machina <span>智铣</span></div>
+<span class="badge">本机离线回放 · 未连接 IST</span>
+<div class="actions push">
+<select id="cases" aria-label="切换案例"></select>
+<label class="import">导入记录<input id="file" type="file" accept=".json,application/json"></label>
+<button id="save">另存记录</button>
+</div>
+</header>
+<div id="warning" role="alert"></div>
+<main>
+<div class="row"><div><div id="meta" class="meta"></div><h1 id="title"></h1><p id="intro" class="muted"></p></div>
+<div class="actions"><button id="adopt" class="primary">采纳此方案</button><button id="export" disabled>导出 B1</button></div></div>
+<p class="note" id="status" role="status"></p>
+<div class="layout">
+<section>
+<div class="row"><h2>候选方案</h2><small id="count"></small></div>
+<div class="choices" id="choices"></div>
+<p class="verdict" id="verdict"></p>
+<p class="note" id="reason"></p>
+<div class="row block"><h2>车间时间轴</h2><div class="tabs" id="tabs"><button data-mode="base">原计划 B0</button><button data-mode="new">重排预览</button><button data-mode="diff" class="on">对比</button></div></div>
+<div class="legend"><span class="key" style="--color:#49605b">已冻结</span><span class="key" style="--color:#d7e1dc">原工序</span><span class="key" style="--color:#b55436">新增急单</span><span class="key" style="--color:#f4d6bd">变更</span><span class="key" style="--color:#a99383">原位置上沿</span><span>斜线 · 换型或停用</span></div>
+<div class="scroller"><div id="gantt" class="timeline"></div></div>
+<p id="focus" aria-live="polite"></p>
+<div class="row block"><h2>调整明细</h2><span id="delta" class="muted"></span></div>
+<div class="scroller" id="moves"></div>
+<div class="row block"><h2>独立校验报告</h2><span id="valid"></span></div>
+<div class="scroller" id="metrics"></div>
+<p class="note" id="warnings"></p>
+</section>
+<aside><h2>六步证据</h2><p id="source" class="note"></p><div id="trace"></div><div id="steps"></div></aside>
+</div>
+</main>
+<script id="records" type="application/json">__RECORDS__</script>
+<script>__SCRIPT__</script>
+</body></html>

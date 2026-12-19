@@ -1,0 +1,4 @@
+# Local integration and solver comparison (Python 3.12).
+-r services/requirements.txt
+ortools==9.15.6755
+pytest>=8,<10

@@ -1,0 +1,33 @@
+name: machina
+services:
+  machina-tools:
+    build: .
+    image: machina-tools:hw3
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    cpus: 0.75
+    pids_limit: 64
+    environment:
+      MACHINA_PUBLIC_HOST: ${MACHINA_PUBLIC_HOST:?set service hostname}
+      MACHINA_TOOLS_TOKEN_FILE: /run/secrets/tools_token
+      MACHINA_INVENTORY_KEY_FILE: /run/secrets/inventory_key
+    secrets: [tools_token, inventory_key]
+    networks: [teaching]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import Request,urlopen; from pathlib import Path; import json; req=Request('http://127.0.0.1:8080/inventory',headers={'X-Machina-Key':Path('/run/secrets/inventory_key').read_text().strip()}); assert len(json.load(urlopen(req,timeout=3))['inventory'])==4"]
+      interval: 60s
+      start_period: 10s
+      timeout: 5s
+      retries: 3
+networks:
+  teaching:
+    name: machina-teaching
+    internal: true
+secrets:
+  tools_token:
+    file: ${HOME}/.config/machina/tools_token
+  inventory_key:
+    file: ${HOME}/.config/machina/inventory_key

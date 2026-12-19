@@ -1,0 +1,342 @@
+{
+  "split": {
+    "train": [
+      "Bearing1_2",
+      "Bearing1_3",
+      "Bearing1_5",
+      "Bearing2_1"
+    ],
+    "validation": [
+      "Bearing1_4"
+    ],
+    "test": [
+      "Bearing1_1",
+      "Bearing2_2"
+    ]
+  },
+  "source": {
+    "sha256": "08a537666d6dfa70ce558b70769fafd8977f88a2a53141b61ad9711fdd861aa6",
+    "files": {
+      "Bearing1_1": {
+        "count": 123,
+        "last": 123,
+        "contiguous": true
+      },
+      "Bearing1_2": {
+        "count": 161,
+        "last": 161,
+        "contiguous": true
+      },
+      "Bearing1_3": {
+        "count": 158,
+        "last": 158,
+        "contiguous": true
+      },
+      "Bearing1_4": {
+        "count": 122,
+        "last": 122,
+        "contiguous": true
+      },
+      "Bearing1_5": {
+        "count": 52,
+        "last": 52,
+        "contiguous": true
+      },
+      "Bearing2_1": {
+        "count": 491,
+        "last": 491,
+        "contiguous": true
+      },
+      "Bearing2_2": {
+        "count": 161,
+        "last": 161,
+        "contiguous": true
+      },
+      "Bearing2_3": {
+        "count": 287,
+        "last": 357,
+        "contiguous": false
+      }
+    }
+  },
+  "seed": 101,
+  "device": "cpu",
+  "torch": "2.16.0",
+  "epochs": 24,
+  "models": {
+    "cnn": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            86,
+            11
+          ],
+          [
+            16,
+            9
+          ]
+        ],
+        "macro_f1": 0.6321608040201006,
+        "late_recall": 0.36,
+        "auc": 0.7925773195876289
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            162,
+            64
+          ],
+          [
+            0,
+            58
+          ]
+        ],
+        "macro_f1": 0.7397479954180985,
+        "late_recall": 1.0,
+        "auc": 0.9464067744888618
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              78,
+              20
+            ],
+            [
+              0,
+              25
+            ]
+          ],
+          "macro_f1": 0.8003246753246753,
+          "late_recall": 1.0,
+          "auc": 0.9669387755102041
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              84,
+              44
+            ],
+            [
+              0,
+              33
+            ]
+          ],
+          "macro_f1": 0.6962264150943396,
+          "late_recall": 1.0,
+          "auc": 0.9411695075757577
+        }
+      }
+    },
+    "baseline": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.2977319587628866
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            141,
+            85
+          ],
+          [
+            8,
+            50
+          ]
+        ],
+        "macro_f1": 0.6350673575129533,
+        "late_recall": 0.8620689655172413,
+        "auc": 0.8289594140982606
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              69,
+              29
+            ],
+            [
+              4,
+              21
+            ]
+          ],
+          "macro_f1": 0.6835087719298245,
+          "late_recall": 0.84,
+          "auc": 0.8938775510204081
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              72,
+              56
+            ],
+            [
+              4,
+              29
+            ]
+          ],
+          "macro_f1": 0.5987038883349951,
+          "late_recall": 0.8787878787878788,
+          "auc": 0.8101325757575757
+        }
+      }
+    },
+    "double_weight": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.3764948453608248
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            99,
+            127
+          ],
+          [
+            0,
+            58
+          ]
+        ],
+        "macro_f1": 0.5432985121874011,
+        "late_recall": 1.0,
+        "auc": 0.8899145559963382
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              39,
+              59
+            ],
+            [
+              0,
+              25
+            ]
+          ],
+          "macro_f1": 0.5140293310118529,
+          "late_recall": 1.0,
+          "auc": 0.9334693877551021
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              60,
+              68
+            ],
+            [
+              0,
+              33
+            ]
+          ],
+          "macro_f1": 0.5654175928866307,
+          "late_recall": 1.0,
+          "auc": 0.8579545454545454
+        }
+      }
+    },
+    "student": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.3649484536082474
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            116,
+            110
+          ],
+          [
+            1,
+            57
+          ]
+        ],
+        "macro_f1": 0.5915257531584062,
+        "late_recall": 0.9827586206896551,
+        "auc": 0.8829722306988099
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              49,
+              49
+            ],
+            [
+              0,
+              25
+            ]
+          ],
+          "macro_f1": 0.5858585858585859,
+          "late_recall": 1.0,
+          "auc": 0.929795918367347
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              67,
+              61
+            ],
+            [
+              1,
+              32
+            ]
+          ],
+          "macro_f1": 0.5958049886621315,
+          "late_recall": 0.9696969696969697,
+          "auc": 0.8506155303030303
+        }
+      }
+    }
+  },
+  "teacher_epoch": 14,
+  "max_export_error": 2.1327334065457393e-07
+}

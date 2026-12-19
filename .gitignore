@@ -1,0 +1,18 @@
+.venv*/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.env
+.env.*
+*.key
+*.log
+.pytest_cache/
+data/raw/
+data/cache/
+node_modules/
+dist/
+outputs/tmp/
+outputs/ist/
+
+# Original course handout, kept locally
+作业3专业智能体实现.pdf

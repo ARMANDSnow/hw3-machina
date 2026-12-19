@@ -1,0 +1,11 @@
+2026-12-19 18:52（上海） IST / Machina · 智铣
+观察位置：知识资源管理 → Skills工具包 → MCP Servers
+测试对象：智铣 · 临时工装与程序核对（machina_tooling_tmp）
+测试方式：通过平台界面“测试/刷新”连接临时教学服务。
+刷新前：Streamable HTTP unknown 0
+刷新后：Streamable HTTP connected 1
+“工具”弹窗可见字段
+名称：lookup_tooling
+调用名：lookup_tooling
+说明：按工单号批量查询各工序的刀具、夹具可用数量和数控程序要求版本及批准版本。仅接受 WO101 至 WO104。
+证据范围：平台连接与工具发现。此界面无工单参数输入框和直接调用按钮，不能证明智能体调用已完成。

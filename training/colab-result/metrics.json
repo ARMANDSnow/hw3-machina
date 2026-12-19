@@ -1,0 +1,342 @@
+{
+  "split": {
+    "train": [
+      "Bearing1_2",
+      "Bearing1_3",
+      "Bearing1_5",
+      "Bearing2_1"
+    ],
+    "validation": [
+      "Bearing1_4"
+    ],
+    "test": [
+      "Bearing1_1",
+      "Bearing2_2"
+    ]
+  },
+  "source": {
+    "sha256": "08a537666d6dfa70ce558b70769fafd8977f88a2a53141b61ad9711fdd861aa6",
+    "files": {
+      "Bearing1_1": {
+        "count": 123,
+        "last": 123,
+        "contiguous": true
+      },
+      "Bearing1_2": {
+        "count": 161,
+        "last": 161,
+        "contiguous": true
+      },
+      "Bearing1_3": {
+        "count": 158,
+        "last": 158,
+        "contiguous": true
+      },
+      "Bearing1_4": {
+        "count": 122,
+        "last": 122,
+        "contiguous": true
+      },
+      "Bearing1_5": {
+        "count": 52,
+        "last": 52,
+        "contiguous": true
+      },
+      "Bearing2_1": {
+        "count": 491,
+        "last": 491,
+        "contiguous": true
+      },
+      "Bearing2_2": {
+        "count": 161,
+        "last": 161,
+        "contiguous": true
+      },
+      "Bearing2_3": {
+        "count": 287,
+        "last": 357,
+        "contiguous": false
+      }
+    }
+  },
+  "seed": 101,
+  "device": "cuda",
+  "torch": "2.14.1+cu130",
+  "epochs": 24,
+  "models": {
+    "cnn": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.9554639175257732
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            138,
+            88
+          ],
+          [
+            0,
+            58
+          ]
+        ],
+        "macro_f1": 0.6634346046110752,
+        "late_recall": 1.0,
+        "auc": 0.9143271284711627
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              78,
+              20
+            ],
+            [
+              0,
+              25
+            ]
+          ],
+          "macro_f1": 0.8003246753246753,
+          "late_recall": 1.0,
+          "auc": 0.9995918367346939
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              60,
+              68
+            ],
+            [
+              0,
+              33
+            ]
+          ],
+          "macro_f1": 0.5654175928866307,
+          "late_recall": 1.0,
+          "auc": 0.9528882575757576
+        }
+      }
+    },
+    "baseline": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.2977319587628866
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            141,
+            85
+          ],
+          [
+            8,
+            50
+          ]
+        ],
+        "macro_f1": 0.6350673575129533,
+        "late_recall": 0.8620689655172413,
+        "auc": 0.8288831248092767
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              69,
+              29
+            ],
+            [
+              4,
+              21
+            ]
+          ],
+          "macro_f1": 0.6835087719298245,
+          "late_recall": 0.84,
+          "auc": 0.8938775510204081
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              72,
+              56
+            ],
+            [
+              4,
+              29
+            ]
+          ],
+          "macro_f1": 0.5987038883349951,
+          "late_recall": 0.8787878787878788,
+          "auc": 0.8098958333333333
+        }
+      }
+    },
+    "double_weight": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.34185567010309276
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            138,
+            88
+          ],
+          [
+            0,
+            58
+          ]
+        ],
+        "macro_f1": 0.6634346046110752,
+        "late_recall": 1.0,
+        "auc": 0.8585596582239854
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              72,
+              26
+            ],
+            [
+              0,
+              25
+            ]
+          ],
+          "macro_f1": 0.7524767801857586,
+          "late_recall": 1.0,
+          "auc": 0.9559183673469388
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              66,
+              62
+            ],
+            [
+              0,
+              33
+            ]
+          ],
+          "macro_f1": 0.5980186855670103,
+          "late_recall": 1.0,
+          "auc": 0.8354640151515151
+        }
+      }
+    },
+    "student": {
+      "validation": {
+        "n": 122,
+        "confusion": [
+          [
+            97,
+            0
+          ],
+          [
+            24,
+            1
+          ]
+        ],
+        "macro_f1": 0.4834156669019054,
+        "late_recall": 0.04,
+        "auc": 0.3579381443298969
+      },
+      "test": {
+        "n": 284,
+        "confusion": [
+          [
+            121,
+            105
+          ],
+          [
+            0,
+            58
+          ]
+        ],
+        "macro_f1": 0.6111466089428457,
+        "late_recall": 1.0,
+        "auc": 0.8697741837046078
+      },
+      "per_bearing": {
+        "Bearing1_1": {
+          "n": 123,
+          "confusion": [
+            [
+              56,
+              42
+            ],
+            [
+              0,
+              25
+            ]
+          ],
+          "macro_f1": 0.6353754940711462,
+          "late_recall": 1.0,
+          "auc": 0.9424489795918367
+        },
+        "Bearing2_2": {
+          "n": 161,
+          "confusion": [
+            [
+              65,
+              63
+            ],
+            [
+              0,
+              33
+            ]
+          ],
+          "macro_f1": 0.5926015182552115,
+          "late_recall": 1.0,
+          "auc": 0.8432765151515151
+        }
+      }
+    }
+  },
+  "teacher_epoch": 2,
+  "max_export_error": 1.3641992779866996e-07
+}

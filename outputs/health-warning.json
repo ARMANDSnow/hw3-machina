@@ -1,0 +1,1183 @@
+{
+  "case": {
+    "case_id": "health",
+    "horizon": 2160,
+    "setup": 30,
+    "machines": [
+      {
+        "machine_id": "M1",
+        "available": true,
+        "grade": 2,
+        "windows": [
+          [
+            0,
+            2160
+          ]
+        ],
+        "reason": "正常"
+      },
+      {
+        "machine_id": "M2",
+        "available": true,
+        "grade": 2,
+        "windows": [
+          [
+            0,
+            2160
+          ]
+        ],
+        "reason": "正常"
+      },
+      {
+        "machine_id": "M3",
+        "available": true,
+        "grade": 2,
+        "windows": [
+          [
+            0,
+            2160
+          ]
+        ],
+        "reason": "振动预警，建议复检。仅凭模型不改变加工权限"
+      },
+      {
+        "machine_id": "M4",
+        "available": true,
+        "grade": 2,
+        "windows": [
+          [
+            0,
+            2160
+          ]
+        ],
+        "reason": "复检正常"
+      }
+    ],
+    "orders": [
+      {
+        "order_id": "WO101",
+        "name": "轴套",
+        "due": 480,
+        "release": 0,
+        "operations": [
+          {
+            "op_id": "WO101-1",
+            "name": "车削",
+            "duration": 240,
+            "machines": [
+              "M1",
+              "M2"
+            ],
+            "grade": 1
+          },
+          {
+            "op_id": "WO101-2",
+            "name": "铣键槽",
+            "duration": 180,
+            "machines": [
+              "M3",
+              "M4"
+            ],
+            "grade": 2
+          }
+        ]
+      },
+      {
+        "order_id": "WO102",
+        "name": "法兰盘",
+        "due": 1680,
+        "release": 0,
+        "operations": [
+          {
+            "op_id": "WO102-1",
+            "name": "车削",
+            "duration": 300,
+            "machines": [
+              "M1",
+              "M2"
+            ],
+            "grade": 1
+          },
+          {
+            "op_id": "WO102-2",
+            "name": "钻孔",
+            "duration": 120,
+            "machines": [
+              "M3",
+              "M4"
+            ],
+            "grade": 2
+          }
+        ]
+      },
+      {
+        "order_id": "WO103",
+        "name": "支架",
+        "due": 2040,
+        "release": 360,
+        "operations": [
+          {
+            "op_id": "WO103-1",
+            "name": "铣削",
+            "duration": 360,
+            "machines": [
+              "M3",
+              "M4"
+            ],
+            "grade": 2
+          }
+        ]
+      }
+    ],
+    "event": {
+      "at": 120,
+      "order": {
+        "order_id": "WO104",
+        "name": "衬套",
+        "due": 600,
+        "release": 120,
+        "operations": [
+          {
+            "op_id": "WO104-1",
+            "name": "车削",
+            "duration": 120,
+            "machines": [
+              "M1",
+              "M2"
+            ],
+            "grade": 1
+          },
+          {
+            "op_id": "WO104-2",
+            "name": "铣削",
+            "duration": 60,
+            "machines": [
+              "M3",
+              "M4"
+            ],
+            "grade": 2
+          }
+        ]
+      }
+    },
+    "inventory": [
+      {
+        "order_id": "WO101",
+        "material_id": "BLANK-SLEEVE",
+        "required": 12,
+        "on_hand": 15,
+        "reserved": 2,
+        "pending_qc": 1,
+        "arrivals": []
+      },
+      {
+        "order_id": "WO102",
+        "material_id": "BLANK-FLANGE",
+        "required": 8,
+        "on_hand": 10,
+        "reserved": 2,
+        "pending_qc": 0,
+        "arrivals": []
+      },
+      {
+        "order_id": "WO103",
+        "material_id": "BLANK-BRACKET",
+        "required": 6,
+        "on_hand": 0,
+        "reserved": 0,
+        "pending_qc": 0,
+        "arrivals": [
+          {
+            "lot_id": "IN-103",
+            "eta": 360,
+            "qty": 6
+          }
+        ]
+      },
+      {
+        "order_id": "WO104",
+        "material_id": "BLANK-BUSH",
+        "required": 4,
+        "on_hand": 5,
+        "reserved": 0,
+        "pending_qc": 1,
+        "arrivals": []
+      }
+    ],
+    "tooling": [
+      {
+        "op_id": "WO101-1",
+        "operation": "车削",
+        "tool_id": "TURN-01",
+        "tool_qty": 1,
+        "fixture_id": "CHUCK-01",
+        "fixture_qty": 1,
+        "program": "NC-WO101-1",
+        "required_version": "v3",
+        "approved_version": "v3"
+      },
+      {
+        "op_id": "WO101-2",
+        "operation": "铣键槽",
+        "tool_id": "SLOT-01",
+        "tool_qty": 1,
+        "fixture_id": "JIG-01",
+        "fixture_qty": 1,
+        "program": "NC-WO101-2",
+        "required_version": "v2",
+        "approved_version": "v2"
+      },
+      {
+        "op_id": "WO102-1",
+        "operation": "车削",
+        "tool_id": "TURN-02",
+        "tool_qty": 1,
+        "fixture_id": "CHUCK-02",
+        "fixture_qty": 1,
+        "program": "NC-WO102-1",
+        "required_version": "v2",
+        "approved_version": "v2"
+      },
+      {
+        "op_id": "WO102-2",
+        "operation": "钻孔",
+        "tool_id": "DRILL-02",
+        "tool_qty": 1,
+        "fixture_id": "JIG-02",
+        "fixture_qty": 1,
+        "program": "NC-WO102-2",
+        "required_version": "v4",
+        "approved_version": "v4"
+      },
+      {
+        "op_id": "WO103-1",
+        "operation": "铣削",
+        "tool_id": "MILL-03",
+        "tool_qty": 1,
+        "fixture_id": "JIG-03",
+        "fixture_qty": 1,
+        "program": "NC-WO103-1",
+        "required_version": "v1",
+        "approved_version": "v1"
+      },
+      {
+        "op_id": "WO104-1",
+        "operation": "车削",
+        "tool_id": "TURN-04",
+        "tool_qty": 1,
+        "fixture_id": "CHUCK-04",
+        "fixture_qty": 1,
+        "program": "NC-WO104-1",
+        "required_version": "v1",
+        "approved_version": "v1"
+      },
+      {
+        "op_id": "WO104-2",
+        "operation": "铣削",
+        "tool_id": "MILL-04",
+        "tool_qty": 1,
+        "fixture_id": "JIG-04",
+        "fixture_qty": 1,
+        "program": "NC-WO104-2",
+        "required_version": "v2",
+        "approved_version": "v2"
+      }
+    ]
+  },
+  "inspections": [
+    {
+      "machine_id": "M1",
+      "available": true,
+      "grade": 2,
+      "windows": [
+        [
+          0,
+          2160
+        ]
+      ],
+      "reason": "正常",
+      "signal": null,
+      "rule": "MX-01"
+    },
+    {
+      "machine_id": "M2",
+      "available": true,
+      "grade": 2,
+      "windows": [
+        [
+          0,
+          2160
+        ]
+      ],
+      "reason": "正常",
+      "signal": null,
+      "rule": "MX-01"
+    },
+    {
+      "machine_id": "M3",
+      "available": true,
+      "grade": 2,
+      "windows": [
+        [
+          0,
+          2160
+        ]
+      ],
+      "reason": "振动预警，建议复检。仅凭模型不改变加工权限",
+      "signal": {
+        "risk": 0.940117756670521,
+        "flag": true,
+        "threshold": 0.5,
+        "model_id": "xjtu-stage-student-v1",
+        "reason": "振动特征接近试验末段，建议复检，点检硬约束仍有效",
+        "bearing": "Bearing1_1",
+        "record": 123,
+        "stage": "late"
+      },
+      "rule": "MX-01"
+    },
+    {
+      "machine_id": "M4",
+      "available": true,
+      "grade": 2,
+      "windows": [
+        [
+          0,
+          2160
+        ]
+      ],
+      "reason": "复检正常",
+      "signal": null,
+      "rule": "MX-01"
+    }
+  ],
+  "notice": null,
+  "stock": [
+    {
+      "order_id": "WO101",
+      "material": "BLANK-SLEEVE",
+      "allocations": [
+        {
+          "lot": "在库",
+          "qty": 12,
+          "eta": 0
+        }
+      ],
+      "state": "齐套",
+      "release": 0
+    },
+    {
+      "order_id": "WO102",
+      "material": "BLANK-FLANGE",
+      "allocations": [
+        {
+          "lot": "在库",
+          "qty": 8,
+          "eta": 0
+        }
+      ],
+      "state": "齐套",
+      "release": 0
+    },
+    {
+      "order_id": "WO103",
+      "material": "BLANK-BRACKET",
+      "allocations": [
+        {
+          "lot": "IN-103",
+          "qty": 6,
+          "eta": 360
+        }
+      ],
+      "state": "预计齐套",
+      "release": 360
+    },
+    {
+      "order_id": "WO104",
+      "material": "BLANK-BUSH",
+      "allocations": [
+        {
+          "lot": "在库",
+          "qty": 4,
+          "eta": 0
+        }
+      ],
+      "state": "齐套",
+      "release": 120
+    }
+  ],
+  "ready": [
+    {
+      "op_id": "WO101-1",
+      "machines": [
+        "M1",
+        "M2"
+      ],
+      "program": "NC-WO101-1",
+      "version": "v3",
+      "setup_rule": "MX-04"
+    },
+    {
+      "op_id": "WO101-2",
+      "machines": [
+        "M3",
+        "M4"
+      ],
+      "program": "NC-WO101-2",
+      "version": "v2",
+      "setup_rule": "MX-04"
+    },
+    {
+      "op_id": "WO102-1",
+      "machines": [
+        "M1",
+        "M2"
+      ],
+      "program": "NC-WO102-1",
+      "version": "v2",
+      "setup_rule": "MX-04"
+    },
+    {
+      "op_id": "WO102-2",
+      "machines": [
+        "M3",
+        "M4"
+      ],
+      "program": "NC-WO102-2",
+      "version": "v4",
+      "setup_rule": "MX-04"
+    },
+    {
+      "op_id": "WO103-1",
+      "machines": [
+        "M3",
+        "M4"
+      ],
+      "program": "NC-WO103-1",
+      "version": "v1",
+      "setup_rule": "MX-04"
+    },
+    {
+      "op_id": "WO104-1",
+      "machines": [
+        "M1",
+        "M2"
+      ],
+      "program": "NC-WO104-1",
+      "version": "v1",
+      "setup_rule": "MX-04"
+    },
+    {
+      "op_id": "WO104-2",
+      "machines": [
+        "M3",
+        "M4"
+      ],
+      "program": "NC-WO104-2",
+      "version": "v2",
+      "setup_rule": "MX-04"
+    }
+  ],
+  "baseline": {
+    "status": "feasible",
+    "strategy": "full",
+    "operations": [
+      {
+        "op_id": "WO101-1",
+        "order_id": "WO101",
+        "machine_id": "M1",
+        "setup_start": 0,
+        "start": 0,
+        "end": 240
+      },
+      {
+        "op_id": "WO102-1",
+        "order_id": "WO102",
+        "machine_id": "M2",
+        "setup_start": 0,
+        "start": 0,
+        "end": 300
+      },
+      {
+        "op_id": "WO101-2",
+        "order_id": "WO101",
+        "machine_id": "M3",
+        "setup_start": 240,
+        "start": 240,
+        "end": 420
+      },
+      {
+        "op_id": "WO102-2",
+        "order_id": "WO102",
+        "machine_id": "M4",
+        "setup_start": 300,
+        "start": 300,
+        "end": 420
+      },
+      {
+        "op_id": "WO103-1",
+        "order_id": "WO103",
+        "machine_id": "M3",
+        "setup_start": 420,
+        "start": 450,
+        "end": 810
+      }
+    ],
+    "frozen": [],
+    "changed": [],
+    "scope": [],
+    "reason": ""
+  },
+  "baseline_report": {
+    "valid": true,
+    "errors": [],
+    "warnings": [],
+    "metrics": {
+      "makespan": 810,
+      "order_end": {
+        "WO101": 420,
+        "WO102": 420,
+        "WO103": 810
+      },
+      "order_delay": {
+        "WO101": 0,
+        "WO102": 0,
+        "WO103": 0
+      },
+      "on_time_count": 3,
+      "order_count": 3,
+      "on_time_rate": 1.0,
+      "original_on_time_rate": 1.0,
+      "urgent_delay": 0,
+      "original_late_count": 0,
+      "original_delay": 0,
+      "original_op_count": 5,
+      "change_count": 0,
+      "change_rate": 0.0,
+      "movable_change_rate": 0.0,
+      "moved_minutes": 0,
+      "machine_changes": 0,
+      "utilization": 0.1388888888888889,
+      "load_std": 0.07081971546656646,
+      "setup_minutes": 30,
+      "machine_load": {
+        "M1": {
+          "available": 2160,
+          "processing": 240,
+          "setup": 0,
+          "utilization": 0.1111111111111111
+        },
+        "M2": {
+          "available": 2160,
+          "processing": 300,
+          "setup": 0,
+          "utilization": 0.1388888888888889
+        },
+        "M3": {
+          "available": 2160,
+          "processing": 540,
+          "setup": 30,
+          "utilization": 0.25
+        },
+        "M4": {
+          "available": 2160,
+          "processing": 120,
+          "setup": 0,
+          "utilization": 0.05555555555555555
+        }
+      }
+    },
+    "changes": [],
+    "frozen": []
+  },
+  "sources": [
+    {
+      "base_url": "http://127.0.0.1:8765",
+      "snapshot": "teacher-fixtures-v1",
+      "order_ids": [
+        "WO101",
+        "WO102",
+        "WO103"
+      ],
+      "server": {
+        "name": "Machina Tooling",
+        "version": "1.30.0"
+      },
+      "protocol": "2025-11-25",
+      "tools": [
+        "lookup_tooling"
+      ],
+      "called": "lookup_tooling",
+      "calls": [
+        {
+          "method": "GET /inventory",
+          "status": 200
+        },
+        {
+          "method": "initialize",
+          "status": 200
+        },
+        {
+          "method": "notifications/initialized",
+          "status": 202
+        },
+        {
+          "method": "tools/list",
+          "status": 200
+        },
+        {
+          "method": "tools/call",
+          "status": 200
+        }
+      ]
+    },
+    {
+      "base_url": "http://127.0.0.1:8765",
+      "snapshot": "teacher-fixtures-v1",
+      "order_ids": [
+        "WO104"
+      ],
+      "server": {
+        "name": "Machina Tooling",
+        "version": "1.30.0"
+      },
+      "protocol": "2025-11-25",
+      "tools": [
+        "lookup_tooling"
+      ],
+      "called": "lookup_tooling",
+      "calls": [
+        {
+          "method": "GET /inventory",
+          "status": 200
+        },
+        {
+          "method": "initialize",
+          "status": 200
+        },
+        {
+          "method": "notifications/initialized",
+          "status": 202
+        },
+        {
+          "method": "tools/list",
+          "status": 200
+        },
+        {
+          "method": "tools/call",
+          "status": 200
+        }
+      ]
+    }
+  ],
+  "status": "awaiting_choice",
+  "candidates": {
+    "urgent": {
+      "status": "feasible",
+      "strategy": "urgent",
+      "operations": [
+        {
+          "op_id": "WO101-1",
+          "order_id": "WO101",
+          "machine_id": "M1",
+          "setup_start": 0,
+          "start": 0,
+          "end": 240
+        },
+        {
+          "op_id": "WO102-1",
+          "order_id": "WO102",
+          "machine_id": "M2",
+          "setup_start": 0,
+          "start": 0,
+          "end": 300
+        },
+        {
+          "op_id": "WO101-2",
+          "order_id": "WO101",
+          "machine_id": "M3",
+          "setup_start": 240,
+          "start": 240,
+          "end": 420
+        },
+        {
+          "op_id": "WO104-1",
+          "order_id": "WO104",
+          "machine_id": "M1",
+          "setup_start": 240,
+          "start": 270,
+          "end": 390
+        },
+        {
+          "op_id": "WO102-2",
+          "order_id": "WO102",
+          "machine_id": "M4",
+          "setup_start": 300,
+          "start": 300,
+          "end": 420
+        },
+        {
+          "op_id": "WO103-1",
+          "order_id": "WO103",
+          "machine_id": "M3",
+          "setup_start": 420,
+          "start": 450,
+          "end": 810
+        },
+        {
+          "op_id": "WO104-2",
+          "order_id": "WO104",
+          "machine_id": "M4",
+          "setup_start": 420,
+          "start": 450,
+          "end": 510
+        }
+      ],
+      "frozen": [
+        "WO101-1",
+        "WO102-1"
+      ],
+      "changed": [],
+      "scope": [],
+      "reason": "",
+      "examined": 10,
+      "truncated": false
+    },
+    "protect": {
+      "status": "feasible",
+      "strategy": "protect",
+      "operations": [
+        {
+          "op_id": "WO101-1",
+          "order_id": "WO101",
+          "machine_id": "M1",
+          "setup_start": 0,
+          "start": 0,
+          "end": 240
+        },
+        {
+          "op_id": "WO102-1",
+          "order_id": "WO102",
+          "machine_id": "M2",
+          "setup_start": 0,
+          "start": 0,
+          "end": 300
+        },
+        {
+          "op_id": "WO101-2",
+          "order_id": "WO101",
+          "machine_id": "M3",
+          "setup_start": 240,
+          "start": 240,
+          "end": 420
+        },
+        {
+          "op_id": "WO104-1",
+          "order_id": "WO104",
+          "machine_id": "M1",
+          "setup_start": 240,
+          "start": 270,
+          "end": 390
+        },
+        {
+          "op_id": "WO102-2",
+          "order_id": "WO102",
+          "machine_id": "M4",
+          "setup_start": 300,
+          "start": 300,
+          "end": 420
+        },
+        {
+          "op_id": "WO103-1",
+          "order_id": "WO103",
+          "machine_id": "M3",
+          "setup_start": 420,
+          "start": 450,
+          "end": 810
+        },
+        {
+          "op_id": "WO104-2",
+          "order_id": "WO104",
+          "machine_id": "M4",
+          "setup_start": 420,
+          "start": 450,
+          "end": 510
+        }
+      ],
+      "frozen": [
+        "WO101-1",
+        "WO102-1"
+      ],
+      "changed": [],
+      "scope": [],
+      "reason": "",
+      "examined": 10,
+      "truncated": false
+    },
+    "stable": {
+      "status": "feasible",
+      "strategy": "stable",
+      "operations": [
+        {
+          "op_id": "WO101-1",
+          "order_id": "WO101",
+          "machine_id": "M1",
+          "setup_start": 0,
+          "start": 0,
+          "end": 240
+        },
+        {
+          "op_id": "WO102-1",
+          "order_id": "WO102",
+          "machine_id": "M2",
+          "setup_start": 0,
+          "start": 0,
+          "end": 300
+        },
+        {
+          "op_id": "WO101-2",
+          "order_id": "WO101",
+          "machine_id": "M3",
+          "setup_start": 240,
+          "start": 240,
+          "end": 420
+        },
+        {
+          "op_id": "WO104-1",
+          "order_id": "WO104",
+          "machine_id": "M1",
+          "setup_start": 240,
+          "start": 270,
+          "end": 390
+        },
+        {
+          "op_id": "WO102-2",
+          "order_id": "WO102",
+          "machine_id": "M4",
+          "setup_start": 300,
+          "start": 300,
+          "end": 420
+        },
+        {
+          "op_id": "WO103-1",
+          "order_id": "WO103",
+          "machine_id": "M3",
+          "setup_start": 420,
+          "start": 450,
+          "end": 810
+        },
+        {
+          "op_id": "WO104-2",
+          "order_id": "WO104",
+          "machine_id": "M4",
+          "setup_start": 420,
+          "start": 450,
+          "end": 510
+        }
+      ],
+      "frozen": [
+        "WO101-1",
+        "WO102-1"
+      ],
+      "changed": [],
+      "scope": [],
+      "reason": "",
+      "examined": 10,
+      "truncated": false
+    }
+  },
+  "evaluation": {
+    "baseline": {
+      "valid": true,
+      "errors": [],
+      "warnings": [],
+      "metrics": {
+        "makespan": 810,
+        "order_end": {
+          "WO101": 420,
+          "WO102": 420,
+          "WO103": 810
+        },
+        "order_delay": {
+          "WO101": 0,
+          "WO102": 0,
+          "WO103": 0
+        },
+        "on_time_count": 3,
+        "order_count": 3,
+        "on_time_rate": 1.0,
+        "original_on_time_rate": 1.0,
+        "urgent_delay": 0,
+        "original_late_count": 0,
+        "original_delay": 0,
+        "original_op_count": 5,
+        "change_count": 0,
+        "change_rate": 0.0,
+        "movable_change_rate": 0.0,
+        "moved_minutes": 0,
+        "machine_changes": 0,
+        "utilization": 0.1388888888888889,
+        "load_std": 0.07081971546656646,
+        "setup_minutes": 30,
+        "machine_load": {
+          "M1": {
+            "available": 2160,
+            "processing": 240,
+            "setup": 0,
+            "utilization": 0.1111111111111111
+          },
+          "M2": {
+            "available": 2160,
+            "processing": 300,
+            "setup": 0,
+            "utilization": 0.1388888888888889
+          },
+          "M3": {
+            "available": 2160,
+            "processing": 540,
+            "setup": 30,
+            "utilization": 0.25
+          },
+          "M4": {
+            "available": 2160,
+            "processing": 120,
+            "setup": 0,
+            "utilization": 0.05555555555555555
+          }
+        }
+      },
+      "changes": [],
+      "frozen": []
+    },
+    "reports": {
+      "urgent": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "metrics": {
+          "makespan": 810,
+          "order_end": {
+            "WO101": 420,
+            "WO102": 420,
+            "WO103": 810,
+            "WO104": 510
+          },
+          "order_delay": {
+            "WO101": 0,
+            "WO102": 0,
+            "WO103": 0,
+            "WO104": 0
+          },
+          "on_time_count": 4,
+          "order_count": 4,
+          "on_time_rate": 1.0,
+          "original_on_time_rate": 1.0,
+          "urgent_delay": 0,
+          "original_late_count": 0,
+          "original_delay": 0,
+          "original_op_count": 5,
+          "change_count": 0,
+          "change_rate": 0.0,
+          "movable_change_rate": 0.0,
+          "moved_minutes": 0,
+          "machine_changes": 0,
+          "utilization": 0.1597222222222222,
+          "load_std": 0.060140653040586016,
+          "setup_minutes": 90,
+          "machine_load": {
+            "M1": {
+              "available": 2160,
+              "processing": 360,
+              "setup": 30,
+              "utilization": 0.16666666666666666
+            },
+            "M2": {
+              "available": 2160,
+              "processing": 300,
+              "setup": 0,
+              "utilization": 0.1388888888888889
+            },
+            "M3": {
+              "available": 2160,
+              "processing": 540,
+              "setup": 30,
+              "utilization": 0.25
+            },
+            "M4": {
+              "available": 2160,
+              "processing": 180,
+              "setup": 30,
+              "utilization": 0.08333333333333333
+            }
+          },
+          "makespan_delta": 0,
+          "newly_late": []
+        },
+        "changes": [],
+        "frozen": [
+          "WO101-1",
+          "WO102-1"
+        ]
+      },
+      "protect": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "metrics": {
+          "makespan": 810,
+          "order_end": {
+            "WO101": 420,
+            "WO102": 420,
+            "WO103": 810,
+            "WO104": 510
+          },
+          "order_delay": {
+            "WO101": 0,
+            "WO102": 0,
+            "WO103": 0,
+            "WO104": 0
+          },
+          "on_time_count": 4,
+          "order_count": 4,
+          "on_time_rate": 1.0,
+          "original_on_time_rate": 1.0,
+          "urgent_delay": 0,
+          "original_late_count": 0,
+          "original_delay": 0,
+          "original_op_count": 5,
+          "change_count": 0,
+          "change_rate": 0.0,
+          "movable_change_rate": 0.0,
+          "moved_minutes": 0,
+          "machine_changes": 0,
+          "utilization": 0.1597222222222222,
+          "load_std": 0.060140653040586016,
+          "setup_minutes": 90,
+          "machine_load": {
+            "M1": {
+              "available": 2160,
+              "processing": 360,
+              "setup": 30,
+              "utilization": 0.16666666666666666
+            },
+            "M2": {
+              "available": 2160,
+              "processing": 300,
+              "setup": 0,
+              "utilization": 0.1388888888888889
+            },
+            "M3": {
+              "available": 2160,
+              "processing": 540,
+              "setup": 30,
+              "utilization": 0.25
+            },
+            "M4": {
+              "available": 2160,
+              "processing": 180,
+              "setup": 30,
+              "utilization": 0.08333333333333333
+            }
+          },
+          "makespan_delta": 0,
+          "newly_late": []
+        },
+        "changes": [],
+        "frozen": [
+          "WO101-1",
+          "WO102-1"
+        ]
+      },
+      "stable": {
+        "valid": true,
+        "errors": [],
+        "warnings": [],
+        "metrics": {
+          "makespan": 810,
+          "order_end": {
+            "WO101": 420,
+            "WO102": 420,
+            "WO103": 810,
+            "WO104": 510
+          },
+          "order_delay": {
+            "WO101": 0,
+            "WO102": 0,
+            "WO103": 0,
+            "WO104": 0
+          },
+          "on_time_count": 4,
+          "order_count": 4,
+          "on_time_rate": 1.0,
+          "original_on_time_rate": 1.0,
+          "urgent_delay": 0,
+          "original_late_count": 0,
+          "original_delay": 0,
+          "original_op_count": 5,
+          "change_count": 0,
+          "change_rate": 0.0,
+          "movable_change_rate": 0.0,
+          "moved_minutes": 0,
+          "machine_changes": 0,
+          "utilization": 0.1597222222222222,
+          "load_std": 0.060140653040586016,
+          "setup_minutes": 90,
+          "machine_load": {
+            "M1": {
+              "available": 2160,
+              "processing": 360,
+              "setup": 30,
+              "utilization": 0.16666666666666666
+            },
+            "M2": {
+              "available": 2160,
+              "processing": 300,
+              "setup": 0,
+              "utilization": 0.1388888888888889
+            },
+            "M3": {
+              "available": 2160,
+              "processing": 540,
+              "setup": 30,
+              "utilization": 0.25
+            },
+            "M4": {
+              "available": 2160,
+              "processing": 180,
+              "setup": 30,
+              "utilization": 0.08333333333333333
+            }
+          },
+          "makespan_delta": 0,
+          "newly_late": []
+        },
+        "changes": [],
+        "frozen": [
+          "WO101-1",
+          "WO102-1"
+        ]
+      }
+    },
+    "objectives": {
+      "urgent_delay": "急单延期分钟",
+      "original_late_count": "原单延期数",
+      "original_delay": "原单总延期分钟",
+      "change_count": "原工序变更数",
+      "moved_minutes": "原工序累计偏移分钟",
+      "makespan": "总工期分钟"
+    },
+    "nondominated": [
+      "urgent"
+    ],
+    "omitted": {
+      "protect": "与 urgent 的工序分配和时间完全相同",
+      "stable": "与 urgent 的工序分配和时间完全相同"
+    },
+    "note": "仅在已生成且校验通过的候选中比较，未证明覆盖全局帕累托前沿。"
+  },
+  "recommendation": {
+    "strategy": "urgent",
+    "reason": "优先总延期分钟最少，同分再比较急单延期和变更道数。"
+  },
+  "mode": "local_http_mcp"
+}
