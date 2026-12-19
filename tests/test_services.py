@@ -142,3 +142,30 @@ class InventoryKeyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.post("/inventory")).status_code, 401)
             client.headers["X-Forwarded-Proto"] = "http"
             self.assertEqual((await client.get("/inventory")).status_code, 403)
+
+    async def test_stock_backend_requires_key_and_excludes_mcp(self):
+        with patch.dict(os.environ, MACHINA_STOCK_ONLY="1", MACHINA_INVENTORY_KEY="stock-test"):
+            stock = create_app()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=stock),
+                                     base_url="http://machina-stock:8080") as client:
+            self.assertEqual((await client.get("/inventory")).status_code, 401)
+            client.headers["X-Machina-Key"] = "stock-test"
+            self.assertEqual((await client.post("/mcp")).status_code, 401)
+            response = await client.get("/inventory?order_ids=WO103")
+            self.assertEqual(response.json()["inventory"][0]["arrivals"][0]["eta"], 360)
+
+    async def test_adapter_validates_http_reply(self):
+        from services.server import lookup_inventory
+        from unittest.mock import AsyncMock
+        req = httpx.Request("GET", "http://machina-stock:8080/inventory")
+        row = {"snapshot":"teacher-fixtures-v1","inventory":[{"order_id":"WO103"}]}
+        with patch.dict(os.environ, MACHINA_INVENTORY_KEY="stock-test"), patch.object(
+                httpx.AsyncClient, "get", new_callable=AsyncMock) as get:
+            get.return_value = httpx.Response(200, json=row, request=req)
+            self.assertEqual(await lookup_inventory(["WO103"]), row)
+            self.assertEqual(get.call_args.kwargs["headers"]["X-Machina-Key"], "stock-test")
+            with self.assertRaises(ValueError):
+                await lookup_inventory(["WO104"])
+            get.return_value = httpx.Response(401, request=req)
+            with self.assertRaises(httpx.HTTPStatusError):
+                await lookup_inventory(["WO103"])

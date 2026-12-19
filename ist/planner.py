@@ -28,6 +28,34 @@ def _summary(report):
     return {"valid": True, **{k: report["metrics"][k] for k in keys}}
 
 
+def _brief(decision):
+    """把最关键的校验数字放在平台的短预览内。"""
+    review = decision["evaluation"]
+    base = decision["baseline_report"]["metrics"]
+    lines = []
+    if decision["notice"]:
+        n = decision["notice"]
+        lines.append(f'{n["notice_id"]} {n["version"]} · {n["machine_id"]} 维护 '
+                     f'{_clock(n["start"])} 至 {_clock(n["end"])}')
+    lines.append(f'B0 校验通过 · 工期 {base["makespan"]} 分钟 · 按期 '
+                 f'{base["on_time_count"]}/{base["order_count"]}')
+    urgent = decision["case"]["event"]["order"]["order_id"]
+    names = {"urgent": "急件优先", "protect": "保护承诺", "stable": "最少改动"}
+    choices = review["nondominated"]
+    if choices:
+        frozen = review["reports"][choices[0]]["frozen"]
+        lines.append("MX-05 冻结清单仅含 " + ("、".join(frozen) or "无"))
+    for strategy in review["nondominated"]:
+        m = review["reports"][strategy]["metrics"]
+        lines.append(f'{names[strategy]} ({strategy}) 校验通过 · {urgent} {_clock(m["order_end"][urgent])} 完工'
+                     f' · 按期 {m["on_time_count"]}/{m["order_count"]} · 工期 {m["makespan"]} 分钟'
+                     f' · 变更 {m["change_rate"]:.0%} · 累计移动 {m["moved_minutes"]} 分钟'
+                     f' · 急件延期 {m["urgent_delay"]} 分钟 · 原单延期 {m["original_delay"]} 分钟')
+    lines.append("MX-06 仅可选择 " + " / ".join(choices) + "，请计划员确认。"
+                 if choices else "没有通过校验的可用方案。")
+    return "\n".join(lines)
+
+
 def main(case_id: str, stage: str, inventory_json: str, tooling_json: str,
          choice: str = "", notice: str = ""):
     """按编号重算同一教学样例。stage 是 inspect、stock、prepare、full、options 或 select。"""
@@ -58,7 +86,8 @@ def main(case_id: str, stage: str, inventory_json: str, tooling_json: str,
         return {"status": selected["status"], "strategy": choice,
                 "plan": _table(selected["plan"]), "report": selected["report"]}
     assessment = decision["evaluation"]
-    return {"status": decision["status"], "recommended": decision.get("recommendation"),
+    return {"status": decision["status"], "brief": _brief(decision),
+            "recommended": decision.get("recommendation"),
             "candidates": {s: {"plan": _table(decision["candidates"][s]),
                                "report": _summary(assessment["reports"][s])}
                            for s in assessment["nondominated"]},

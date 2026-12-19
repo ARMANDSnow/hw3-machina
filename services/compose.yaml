@@ -11,18 +11,38 @@ services:
     cpus: 0.75
     pids_limit: 64
     environment:
+      MACHINA_STOCK_BRIDGE: "1"
       MACHINA_PUBLIC_HOST: ${MACHINA_PUBLIC_HOST:?set service hostname}
       MACHINA_TOOLS_TOKEN_FILE: /run/secrets/tools_token
       MACHINA_INVENTORY_KEY_FILE: /run/secrets/inventory_key
     secrets: [tools_token, inventory_key]
-    networks: [teaching]
-    healthcheck:
+    depends_on: [machina-stock]
+    networks: [teaching, warehouse]
+    healthcheck: &check
       test: ["CMD", "python", "-c", "from urllib.request import Request,urlopen; from pathlib import Path; import json; req=Request('http://127.0.0.1:8080/inventory',headers={'X-Machina-Key':Path('/run/secrets/inventory_key').read_text().strip()}); assert len(json.load(urlopen(req,timeout=3))['inventory'])==4"]
       interval: 60s
       start_period: 10s
       timeout: 5s
       retries: 3
+  machina-stock:
+    image: machina-tools:hw3
+    pull_policy: never
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 192m
+    cpus: 0.5
+    pids_limit: 64
+    environment:
+      MACHINA_STOCK_ONLY: "1"
+      MACHINA_INVENTORY_KEY_FILE: /run/secrets/inventory_key
+    secrets: [inventory_key]
+    networks: [warehouse]
+    healthcheck: *check
 networks:
+  warehouse:
+    internal: true
   teaching:
     name: machina-teaching
     internal: true

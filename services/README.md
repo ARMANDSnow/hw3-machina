@@ -46,3 +46,7 @@ python3 -m services.client --orders WO104
 只在明确允许给外部平台测试时运行。要有 openssh 和本地业务依赖，使用 `python -m services.temporary`，或在安装 cloudflared 时选择 `python -m services.temporary --cloudflare`。匿名临时隧道可能限流、轮换域名或断线，不应用于长期部署。脚本不会操作现有命名隧道。
 
 本机单独监听 127.0.0.1:8766，先校验未授权请求被拒和授权调用可用，随后才启动转发。临时目录权限限制为当前用户。控制台仅记录端点、是否为 Bearer 认证及状态码。url 和 token 分开放置，禁止复制到仓库或报告。确认平台通过 HTTPS 访问这个临时地址。测试后按 Ctrl+C 或在打印的会话目录新建 STOP 文件。关闭后确认服务端口释放、临时 token 已删除、过期地址已不再使用。超过一小时、隧道进程退出或检测到域名轮换都会自动结束本次服务。
+
+## iMac 长期部署
+
+[Docker Compose](compose.yaml) 启动两个进程，分别负责独立库存 HTTP 服务和支持鉴权的入口。见[部署说明](../docs/长期接入方案.md)。上文单进程启动仍适用于本地测试，此时只注册 lookup_tooling。部署版还注册 lookup_inventory，先验证工单编号，再访问固定的仓储地址。库存报错、快照不符或返回工单集合异常时终止，不能回退到本地样本。请求头由服务端读取，模型没有凭据。

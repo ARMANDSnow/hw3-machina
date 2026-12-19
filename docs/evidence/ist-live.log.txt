@@ -1,0 +1,26 @@
+2026-12-19T11:46:36.614370919Z Processing request of type CallToolRequest
+2026-12-19T11:46:36.635375961Z HTTP Request: GET http://machina-stock:8080/inventory?order_ids=WO101%2CWO102%2CWO103%2CWO104 "HTTP/1.1 200 OK"
+2026-12-19T11:46:36.635965878Z inventory HTTP GET 200 teacher-fixtures-v1 4
+2026-12-19T11:46:36.637112544Z /mcp auth authorization status 200
+2026-12-19T11:46:37.495305461Z Processing request of type ListToolsRequest
+2026-12-19T11:46:37.495661586Z /mcp auth authorization status 200
+2026-12-19T11:46:38.577653962Z /mcp auth authorization status 400
+2026-12-19T11:46:39.424274546Z /mcp auth authorization status 200
+2026-12-19T11:46:40.278901379Z /mcp auth authorization status 202
+2026-12-19T11:46:41.365161421Z Processing request of type CallToolRequest
+2026-12-19T11:46:41.368278380Z /mcp auth authorization status 200
+2026-12-19T11:46:42.215531547Z Processing request of type ListToolsRequest
+2026-12-19T11:46:42.215813047Z /mcp auth authorization status 200
+2026-12-19T11:59:05.860127919Z Processing request of type CallToolRequest
+2026-12-19T11:59:05.876277835Z HTTP Request: GET http://machina-stock:8080/inventory?order_ids=WO101%2CWO102%2CWO103%2CWO104 "HTTP/1.1 200 OK"
+2026-12-19T11:59:05.876849877Z inventory HTTP GET 200 teacher-fixtures-v1 4
+2026-12-19T11:59:05.878389835Z /mcp auth authorization status 200
+2026-12-19T11:59:06.668721294Z Processing request of type ListToolsRequest
+2026-12-19T11:59:06.669028211Z /mcp auth authorization status 200
+2026-12-19T11:59:08.128197878Z /mcp auth authorization status 400
+2026-12-19T11:59:08.965252170Z /mcp auth authorization status 200
+2026-12-19T11:59:09.912623879Z /mcp auth authorization status 202
+2026-12-19T11:59:11.062646338Z Processing request of type CallToolRequest
+2026-12-19T11:59:11.064114338Z /mcp auth authorization status 200
+2026-12-19T11:59:11.895169255Z Processing request of type ListToolsRequest
+2026-12-19T11:59:11.895584547Z /mcp auth authorization status 200

@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 
 import uvicorn
+import httpx
+from starlette.applications import Starlette
+from starlette.routing import Route
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -49,6 +52,11 @@ async def inventory(request: Request) -> JSONResponse:
         check_ids(ids)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, 400)
+    if os.getenv("MACHINA_STOCK_BRIDGE") == "1":
+        try:
+            return JSONResponse(await lookup_inventory(ids))
+        except (ValueError, httpx.HTTPError):
+            return JSONResponse({"error": "库存服务未就绪"}, 502)
     rows = []
     for oid in ids:
         material, required, stock, reserved, qc, shipments = STOCK[oid]
@@ -56,6 +64,25 @@ async def inventory(request: Request) -> JSONResponse:
                          on_hand=stock, reserved=reserved, pending_qc=qc,
                          arrivals=shipments))
     return JSONResponse({"snapshot": SNAPSHOT, "inventory": rows})
+
+
+async def lookup_inventory(order_ids: list[str]) -> dict[str, object]:
+    """通过独立仓储 HTTP API 查询 WO101 至 WO104 的毛坯数量及到货。结果含 snapshot 和 inventory。"""
+    check_ids(order_ids)
+    key = _secret("MACHINA_INVENTORY_KEY")
+    if not key:
+        raise ValueError("未配置库存密钥")
+    async with httpx.AsyncClient(trust_env=False, timeout=5, follow_redirects=False) as client:
+        result = await client.get("http://machina-stock:8080/inventory",
+                                  params={"order_ids": ",".join(order_ids)},
+                                  headers={"X-Machina-Key": key})
+    result.raise_for_status()
+    data = result.json()
+    if (data.get("snapshot") != SNAPSHOT or
+            [r["order_id"] for r in data["inventory"]] != order_ids):
+        raise ValueError("库存快照或工单不匹配")
+    print("inventory HTTP GET", result.status_code, data["snapshot"], len(order_ids), flush=True)
+    return data
 
 
 def lookup_tooling(order_ids: list[str]) -> dict[str, object]:
@@ -77,14 +104,14 @@ class BearerGate:
         self.inventory_key = inventory_key.encode("ascii") if inventory_key else None
 
     async def __call__(self, scope, receive, send):
-        if self.expected and scope["type"] == "http":
+        if (self.expected or self.inventory_key) and scope["type"] == "http":
             headers = dict(scope["headers"])
             if headers.get(b"x-forwarded-proto", b"https").lower() != b"https":
                 return await JSONResponse({"error": "https required"}, 403)(scope, receive, send)
             path = scope["path"]
             supplied = headers.get(b"authorization", b"")
             key = headers.get(b"x-machina-key", b"")
-            allowed = hmac.compare_digest(supplied, self.expected) or (
+            allowed = (self.expected and hmac.compare_digest(supplied, self.expected)) or (
                 self.inventory_key and path == "/inventory" and scope["method"] == "GET"
                 and hmac.compare_digest(key, self.inventory_key))
             async def reply(message):
@@ -111,6 +138,13 @@ def create_app():
     public_host = os.getenv("MACHINA_PUBLIC_HOST", "").strip()
     token = _secret("MACHINA_TOOLS_TOKEN")
     inventory_key = _secret("MACHINA_INVENTORY_KEY")
+    if os.getenv("MACHINA_STOCK_ONLY") == "1":
+        if not inventory_key or os.getenv("MACHINA_STOCK_BRIDGE") == "1":
+            raise ValueError("独立库存服务必须配置密钥且不能转发至自身")
+        stock = Starlette(routes=[Route("/inventory", inventory, methods=["GET"])])
+        stock.add_middleware(BearerGate, token=None, inventory_key=inventory_key)
+        stock.add_middleware(TrustedHostMiddleware, allowed_hosts=["machina-stock", "127.0.0.1"])
+        return stock
     if inventory_key and (not token or token == inventory_key):
         raise ValueError("库存专用密钥需要独立的工具令牌")
     if public_host and any(c in public_host for c in "/*: "):
@@ -129,6 +163,10 @@ def create_app():
     )
     mcp.custom_route("/inventory", methods=["GET"])(inventory)
     mcp.tool()(lookup_tooling)
+    if os.getenv("MACHINA_STOCK_BRIDGE") == "1":
+        if not inventory_key:
+            raise ValueError("库存适配器必须配置密钥")
+        mcp.tool()(lookup_inventory)
     app = mcp.streamable_http_app()
     app.add_middleware(BearerGate, token=token, inventory_key=inventory_key)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
@@ -136,5 +174,6 @@ def create_app():
 
 
 if __name__ == "__main__":
-    host = "0.0.0.0" if os.getenv("K_SERVICE") or os.getenv("MACHINA_PUBLIC_HOST") else "127.0.0.1"
+    host = "0.0.0.0" if (os.getenv("K_SERVICE") or os.getenv("MACHINA_PUBLIC_HOST")
+                         or os.getenv("MACHINA_STOCK_ONLY") == "1") else "127.0.0.1"
     uvicorn.run(create_app(), host=host, port=int(os.getenv("PORT", "8765")), access_log=False)

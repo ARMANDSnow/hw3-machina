@@ -22,7 +22,12 @@ def apply_notice(case, text):
     if not isinstance(text, str) or len(text) > 512:
         raise ValueError("仅接受不超过 512 字的维护通知文本")
     source = text.lstrip("\ufeff").replace("\r\n", "\n").rstrip("\n")
-    parsed = _NOTICE.fullmatch(source)
+    # 向量库预览可能把换行折叠为一个空格。只接受既定字段边界。
+    normalized = source
+    if "\n" not in source:
+        for field in ("编号", "版次", "依据", "机床", "开始", "结束", "措施"):
+            normalized = normalized.replace(" " + field + " ", "\n" + field + " ")
+    parsed = _NOTICE.fullmatch(normalized)
     if not parsed:
         raise ValueError("通知字段或措施不符合 MX-08，拒绝装载")
     ref, version, mid, *time_parts = parsed.groups()
