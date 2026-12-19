@@ -35,7 +35,7 @@ function save(data, file){
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
-let idx, data, strategy, mode="diff", selected=null;
+let data, strategy, mode="diff", selected=null, imported=false, session=null;
 const options=()=>data.evaluation.nondominated;
 const report=()=>data.evaluation.reports[strategy];
 function addRecord({file,data}, index){
@@ -45,43 +45,63 @@ function addRecord({file,data}, index){
   $("cases").add(new Option(index>=bundled?"导入 · "+file:title, index));
 }
 function load(index){
-  idx=index; data=records[idx].data; selected=null; mode="diff";
+  $("cases").value=String(index);
+  displayRecord(records[index],index>=bundled);
+}
+function displayRecord(record, preview, liveSession=null){
+  data=record.data; imported=preview; session=liveSession;
+  selected=session?.selection??null; mode="diff";
   $("steps").replaceChildren();
-  $("cases").value=String(idx);
-  strategy=data.recommendation.strategy;
+  strategy=selected?.strategy??session?.choice??session?.preview??data.recommendation.strategy;
   const urgent=data.case.event.order;
   $("meta").textContent="机加工车间   /   "+clock(data.case.event.at)+"  插单   ·   "+urgent.order_id;
   $("title").textContent=urgent.name+"急件能在 "+clock(urgent.due)+" 前交付吗？";
-  $("intro").textContent="原单 "+data.case.orders.length+" 张  ·  "+data.case.machines.length+" 台机床  ·  换型 "+data.case.setup+" 分钟  ·  "+records[idx].file;
-  $("warning").textContent=idx>=bundled?"外部文件仅供预览，校验结论来自文件。请先用 web/build.py 复核后再采纳。":"";
+  $("intro").textContent="原单 "+data.case.orders.length+" 张  ·  "+data.case.machines.length+" 台机床  ·  换型 "+data.case.setup+" 分钟  ·  "+record.file;
+  $("warning").textContent=imported?"外部文件仅供预览，校验结论来自文件。请先用 web/build.py 复核后再采纳。":"";
   paint();
 }
 function decisions(){
   const ev=data.evaluation, m=report().metrics, urgent=data.case.event.order.order_id;
+  const locked=session && session.status!=="awaiting_choice";
   $("count").textContent="保留 "+options().length+" / "+Object.keys(data.candidates).length+" 个候选";
   const cards=options().map(s=>{
     const r=ev.reports[s], x=r.metrics;
     const card=el("button","choice"+(strategy===s?" on":""));
     card.setAttribute("aria-pressed",strategy===s);
+    card.disabled=!!locked;
     const header=el("span","row");
-    const hint=data.recommendation.strategy===s?" · 推荐":"";
+    const hint=selected?.strategy===s?" · 已采纳":!selected&&data.recommendation.strategy===s?" · 推荐":"";
     header.append(el("span","title",strategies[s]),el("small",r.valid?"ok":"accent",(r.valid?"校验通过":"未通过")+hint));
     card.append(header,el("span","value",x.urgent_delay?"急件延期 "+minutes(x.urgent_delay):"急件 "+clock(x.order_end[urgent],false)+" 完成"),
       el("span","label","原单延期 "+x.original_late_count+" 张 · 共 "+minutes(x.original_delay)),
       el("span","label","变更 "+x.change_count+" 道 · 移动 "+minutes(x.moved_minutes)));
-    card.onclick=()=>{strategy=s; selected=null; if(mode==="base")mode="diff"; paint(); $("choices").children[options().indexOf(s)].focus();};
+    card.onclick=()=>{
+      if(session)session.preview=s;
+      strategy=s; selected=null;
+      if(mode==="base")mode="diff";
+      paint();
+      $("choices").children[options().indexOf(s)].focus();
+    };
     return card;
   });
   $("choices").replaceChildren(...cards);
-  $("verdict").textContent="预览「"+strategies[strategy]+"」 · 急件"+(m.urgent_delay?"超期 "+minutes(m.urgent_delay):
+  $("verdict").textContent=(selected?"已采纳「":"预览「")+strategies[strategy]+"」 · 急件"+(m.urgent_delay?"超期 "+minutes(m.urgent_delay):
     "按期，余量 "+minutes(data.case.event.order.due-m.order_end[urgent]))+"。原有工序变更 "+m.change_count+"/"+m.original_op_count+"（"+pct(m.change_rate)+"）。";
   const skipped=Object.entries(ev.omitted).map(([s,why])=>"「"+strategies[s]+"」"+String(why).replace(/ (urgent|protect|stable) /g,(_,key)=>"「"+strategies[key]+"」"));
-  $("reason").textContent="推荐「"+strategies[data.recommendation.strategy]+"」。"+data.recommendation.reason+(skipped.length?" "+skipped.join("。")+"。":"");
-  $("adopt").disabled=idx>=bundled||!report().valid||!!selected;
-  $("adopt").textContent=selected?"已采纳":"采纳此方案";
+  $("reason").textContent=(selected?"原推荐":"推荐")+"「"+strategies[data.recommendation.strategy]+"」。"+data.recommendation.reason+(skipped.length?" "+skipped.join("。")+"。":"");
+  $("adopt").disabled=imported||!report().valid||!!selected||!!locked;
+  $("adopt").textContent=selected?"已采纳":session?.status==="selecting"?"正在确认…":
+    session?"确认采纳「"+strategies[strategy]+"」":"采纳此方案";
   $("export").disabled=!selected;
+  $("tabs").querySelector('[data-mode="new"]').textContent=selected?"新计划 B1":"重排预览";
+  if(session){
+    const origin=session.otherTab?"其他页面已提交本轮选择。":"";
+    $("status").textContent=origin+(selected?"已确认「"+strategies[strategy]+"」，原计划 B0 仍可查看。导出的 B1 包含 B0 和校验报告。":
+      locked?"此轮尚未确认 B1。":"等待计划员选择。确认采纳后，本轮方案将锁定。");
+    return;
+  }
   $("status").textContent=selected?"已采纳「"+strategies[strategy]+"」，可导出 B1。仅保存在本页，未派工。":
-    idx>=bundled?"仅预览外部记录。":"等待计划员选择。切换方案或案例后需要重新采纳。";
+    imported?"仅预览外部记录。":"等待计划员选择。切换方案或案例后需要重新采纳。";
 }
 function gantt(){
   const plan=data.candidates[strategy], base=data.baseline.operations, event=data.case.event;
@@ -175,7 +195,8 @@ function evidence(){
   const root=$("steps");
   const opened=Array.from(root.children).map(d=>d.open);
   root.replaceChildren();
-  $("source").textContent=(data.mode==="local_http_mcp"?"记录来源 · 本机 HTTP 与 MCP 调用":"记录来源 · 已保存的接口输入")+"。点击各步核对明细。";
+  $("source").textContent=(session?"本次 IST 运行与独立校验":imported?"导入文件中的运行记录":
+    data.mode==="local_http_mcp"?"记录来源 · 本机 HTTP 与 MCP 调用":"记录来源 · 已保存的接口输入")+"。点击各步核对明细。";
   function step(n,title,tag,lines,details){
     const d=el("details"),head=el("summary");
     d.open=opened[n-1]??(n===1);
@@ -190,45 +211,61 @@ function evidence(){
   step(2,"物料齐套","HTTP API",data.stock.map(x=>x.order_id+" · "+x.state+"\n最早开工 "+clock(x.release)),{stock:data.stock,sources:data.sources});
   step(3,"生产准备","MCP",data.ready.map(x=>x.op_id+" · "+x.version+" · "+x.machines.join(" / ")),{ready:data.ready,tooling:data.case.tooling,sources:data.sources});
   step(4,"全量排程","机理模型",["原计划 "+data.baseline.operations.length+" 道工序，最后完工 "+clock(data.baseline_report.metrics.makespan)],data.baseline);
-  step(5,"插单重排","机理模型",["冻结 "+report().frozen.join("、"),"当前预览「"+strategies[strategy]+"」"],data.candidates[strategy]);
+  step(5,"插单重排","机理模型",["冻结 "+report().frozen.join("、"),(selected?"已采纳「":"当前预览「")+strategies[strategy]+"」"],data.candidates[strategy]);
   step(6,"独立校验","规则",["硬约束错误 "+report().errors.length+" 项，风险提示 "+report().warnings.length+" 项。"],report());
 }
 function paint(){decisions();gantt();analysisPanel();evidence();}
 function choose(){
-  if(idx>=bundled||!options().includes(strategy)||!report().valid)return;
+  if($("workspace").hidden||imported||selected||!options().includes(strategy)||!report().valid)return;
+  if(session)return session.adopt(strategy);
   if(mode==="base"){mode="diff";gantt();}
   selected={status:"selected",case_id:data.case.case_id,strategy,baseline:data.baseline,
     plan:data.candidates[strategy],report:report(),rule:"MX-06"};
-  decisions();
+  decisions();evidence();
 }
 $("cases").onchange=e=>load(Number(e.target.value));
 $("tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;gantt();});
 $("adopt").onclick=choose;
-$("export").onclick=()=>{if(selected)save(selected,data.case.case_id+"."+strategy+".selected.json");};
-$("save").onclick=()=>save(data,"machina.record.json");
+// Link live exports to the run label while preserving the verified JSON unmodified.
+const fileId=()=>session?"."+session.id.slice(0,8):"";
+$("export").onclick=()=>{
+  if($("workspace").hidden||!selected||selected.strategy!==strategy)return;
+  if(session&&(session.status!=="selected"||selected!==session.selection))return;
+  save(selected,data.case.case_id+fileId()+"."+strategy+".selected.json");
+};
+$("export-base").onclick=()=>{
+  if(session&&!$("export-base").hidden)save(data.baseline,data.case.case_id+fileId()+".B0.json");
+};
+$("save").onclick=()=>{if(!$("save").hidden)save(data,"machina"+fileId()+".record.json");};
+function validateRecord(d){
+  const opts=d.evaluation.nondominated;
+  if(typeof d.case.case_id!=="string"||!Array.isArray(d.inspections)||!Array.isArray(d.stock)||!Array.isArray(d.ready))throw Error();
+  if(!Object.hasOwn(cases,d.case.case_id)||
+     d.status!=="awaiting_choice"||!Array.isArray(opts)||!opts.length||opts.length>3||
+     !opts.includes(d.recommendation.strategy)||!d.baseline_report.valid||d.inspections.length>20||
+     !opts.every(s=>typeof s==="string"&&Object.hasOwn(strategies,s)&&d.evaluation.reports[s].valid===true))throw Error();
+  for(const p of [d.baseline,...opts.map(s=>d.candidates[s])]){
+    if(!Array.isArray(p.operations)||!p.operations.length||p.operations.length>200||
+      !p.operations.every(o=>Number.isInteger(o.end)&&o.end>0&&o.end<=14400))throw Error();
+  }
+}
 $("file").onchange=async ev=>{
   const file=ev.target.files[0];ev.target.value="";
   if(!file)return;
-  const previous=idx;
+  const previous=$("cases").selectedIndex;
   try{
     if(file.size>2000000)throw Error();
     const d=JSON.parse(await file.text());
-    const opts=d.evaluation.nondominated;
-    if(typeof d.case.case_id!=="string"||!Array.isArray(d.inspections)||!Array.isArray(d.stock)||!Array.isArray(d.ready))throw Error();
-    if(!Object.hasOwn(cases,d.case.case_id)||!["local_http_mcp","replayed_inputs"].includes(d.mode)||
-       d.status!=="awaiting_choice"||!Array.isArray(opts)||!opts.length||opts.length>3||
-       !opts.includes(d.recommendation.strategy)||!d.baseline_report.valid||d.inspections.length>20||
-       !opts.every(s=>typeof s==="string"&&Object.hasOwn(strategies,s)&&d.evaluation.reports[s].valid))throw Error();
-    for(const p of [d.baseline,...opts.map(s=>d.candidates[s])]){
-      if(!Array.isArray(p.operations)||!p.operations.length||p.operations.length>200||
-        !p.operations.every(o=>Number.isInteger(o.end)&&o.end>0&&o.end<=14400))throw Error();
-    }
+    if($("archive").hidden)return;
+    if(!["local_http_mcp","replayed_inputs","ist_live"].includes(d.mode))throw Error();
+    validateRecord(d);
     const record={file:file.name,data:d};
     addRecord(record,records.length);
     records.push(record);
     try{load(records.length-1);}
     catch(e){records.pop();$("cases").remove(records.length);throw e;}
   }catch{
+    if($("archive").hidden)return;
     load(previous);
     $("warning").textContent="无法加载。请选择 demo.py 生成的完整候选记录（JSON，最多 2 MB）。";
   }

@@ -21,7 +21,12 @@ class StandaloneTest(unittest.TestCase):
                 self.assertTrue(decide("teacher", stage, *args))
             self.assertEqual(len(decide("teacher", "options", *args)["candidates"]),2)
             self.assertEqual(len(decide("conflict", "options", *args)["candidates"]),3)
-            self.assertEqual(decide("conflict","select", *args, choice="protect")["report"]["metrics"]["urgent_delay"],60)
+            selected = decide("conflict", "select", *args, choice="protect")
+            self.assertEqual(selected["report"]["metrics"]["urgent_delay"], 60)
+            self.assertTrue(selected["receipt"].startswith("B1|case=conflict|snapshot="))
+            self.assertIn("|choice=protect|valid=1|", selected["receipt"])
+            self.assertIn("|urgent_delay=60|original_delay=0|", selected["receipt"])
+            self.assertEqual(len(selected["receipt"].split("|ops=")[1].split(",")), 7)
             with self.assertRaises(ValueError):
                 decide("teacher", "select", *args)
             with self.assertRaises(ValueError):

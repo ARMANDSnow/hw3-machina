@@ -1,5 +1,6 @@
 """以固定样例为输入，外部查询回包须按需传入。"""
 import json
+from ist.receipt import selection_receipt
 from workflow import baseline_step, propose, adopt
 
 
@@ -83,7 +84,10 @@ def main(case_id: str, stage: str, inventory_json: str, tooling_json: str,
     decision = propose(initial, batch(True))
     if stage == "select":
         selected = adopt(decision, choice)
+        receipt = selection_receipt(case_id, inventory["snapshot"], initial["notice"],
+                                    choice, selected["plan"], selected["report"])
         return {"status": selected["status"], "strategy": choice,
+                "receipt": receipt,
                 "plan": _table(selected["plan"]), "report": selected["report"]}
     assessment = decision["evaluation"]
     return {"status": decision["status"], "brief": _brief(decision),

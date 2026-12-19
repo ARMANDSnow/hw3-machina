@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>智铣 · 插单决策</title>
 <style>
 :root{--bg:#faf9f6;--ink:#292925;--dim:#686860;--line:#deddd5;--accent:#ab492e;--clay:#d97757;--soft:#f6eae3;--ok:#266552;--serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;--mono:ui-monospace,"SF Mono",Consolas,monospace}
-*{box-sizing:border-box}
+*{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 -apple-system,"PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
 button,select,.import{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:7px;background:transparent;padding:7px 13px}
 button:hover,select:hover,.import:hover{background:#efede6}button:disabled{opacity:.43;cursor:not-allowed}
@@ -51,6 +51,24 @@ table{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap;fon
 pre{overflow:auto;padding:12px;background:#f2efe9;font:11px/1.6 var(--mono);max-height:320px}
 aside pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #warning:not(:empty){background:var(--soft);color:var(--accent);padding:12px 4vw}
+#live{margin-bottom:22px}
+#live-form{max-width:820px;margin:0 auto}
+#live-form textarea{display:block;width:100%;resize:vertical;min-height:74px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:#fffdf9;font:inherit;color:inherit;margin:6px 0 14px}
+#live-form textarea:focus-visible{outline:2px solid var(--accent)}
+#live-form input{accent-color:var(--accent)}
+#live-error{white-space:pre-line;overflow-wrap:anywhere;margin-top:10px;color:var(--accent)}
+#events{max-height:240px;overflow:auto;margin:10px 0 0;padding:0;list-style:none;font-size:13px}
+#events li{display:flex;gap:16px;align-items:baseline;margin-bottom:5px;overflow-wrap:anywhere}
+#events time{font:12px var(--mono);color:var(--dim);flex-shrink:0}
+#events span{white-space:pre-line}
+#live-progress{min-width:0;flex:1 1 260px}
+#run-label{overflow-wrap:anywhere}
+#pair-panel{max-width:820px;margin:12px 0;padding:12px 15px;border:1px solid var(--line);border-radius:8px;background:#fffdf9}
+#pair-code{font:15px var(--mono);color:var(--accent);user-select:all}
+#pair-instruction{user-select:text}
+#pair-link{color:var(--accent);text-underline-offset:3px}
+#adopt:disabled.primary,#start:disabled.primary{background:var(--ink)}
+.choice:disabled{opacity:1;cursor:default}
 @media(min-width:1031px) and (max-height:860px){main{padding-top:19px}.layout{margin-top:16px}.block{padding-top:13px;margin-top:13px}header{padding-block:12px}.choice{padding-block:10px}.note{margin-block:7px}}
 @media(max-width:1030px){.layout{grid-template-columns:1fr}aside{border-left:none;padding:0}.push{margin-left:0}header{justify-content:space-between}}
 @media(max-width:620px){main{padding:20px 16px}header{padding:13px 16px}.badge{border:0;padding:0}.actions{gap:6px}.choices{grid-template-columns:1fr}.choice{padding:10px}.value{font-size:16px}button,select,.import{font-size:13px;padding:7px 9px}select{max-width:160px}.legend{gap:9px}}
@@ -60,15 +78,61 @@ aside pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <body>
 <header>
 <div class="brand"><svg aria-hidden="true" width="27" height="27" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3"><path d="M3 27V6l9 9v12M12 15l9-9v21M21 15l8-8v20"/></svg>Machina <span>智铣</span></div>
-<span class="badge">本机离线回放 · 未连接 IST</span>
+<span class="badge" id="connection">本机离线回放 · 未连接 IST</span>
+<div class="tabs" id="modes" hidden>
+<button id="live-mode" aria-pressed="false">IST 实时</button>
+<button id="offline-mode" aria-pressed="true" class="on">离线回放</button>
+</div>
 <div class="actions push">
+<div class="actions" id="archive">
 <select id="cases" aria-label="切换案例"></select>
 <label class="import">导入记录<input id="file" type="file" accept=".json,application/json"></label>
+</div>
+<button id="export-base" hidden>导出 B0</button>
 <button id="save">另存记录</button>
 </div>
 </header>
 <div id="warning" role="alert"></div>
 <main>
+<section id="live" hidden aria-label="IST 智能体">
+<form id="live-form">
+<p class="meta">机加工车间 · 机加工排程助手</p>
+<h1>运行一次插单排程</h1>
+<p class="note">先为 WO101 至 WO103 生成原计划 B0，再于 D1 10:00 插入急单 WO104。由你决定采纳哪套方案。</p>
+<p class="note trace" id="pair-info" hidden>本次使用 IST 配对。创建配对码后，请把指令发到已登录的智铣新对话，并保留该对话至采纳完成。</p>
+<div class="row">
+<label>排程案例
+<select id="live-case" aria-describedby="case-details"><option value="conflict">交期冲突</option><option value="teacher">附件 3 · 原始案例</option></select></label>
+<label><input type="checkbox" id="live-notice"> 启用已核准的维护通知 MX-N01 v1</label>
+</div>
+<p id="case-details" class="note"></p>
+<label for="instruction">补充指令 <small>（选填）</small></label>
+<textarea id="instruction" rows="2" maxlength="800" placeholder="例如，请说明如何保护原单交期，以及急单需要等待多久。"></textarea>
+<div class="row"><small>使用教学数据，不会向机床派工。</small><button class="primary" id="start" disabled>运行 IST 排程</button></div>
+</form>
+<div class="row" id="run-panel">
+<div id="live-progress">
+<span class="meta" id="run-label"></span>
+<p class="note" id="run-status" role="status"></p>
+</div>
+<div class="actions"><button id="refresh-run" hidden>重新查询状态</button><button id="new-run" hidden>新建排程</button></div>
+</div>
+<section id="pair-panel" aria-label="IST 配对" hidden>
+<div class="row">
+<strong>IST 配对码　<code id="pair-code"></code></strong>
+<div class="actions">
+<a id="pair-link" target="_blank" rel="noopener noreferrer" hidden>打开 IST 智铣 ↗</a>
+<button id="pair-copy" type="button">复制配对指令</button>
+</div>
+</div>
+<p class="note" id="pair-hint"></p>
+<p class="note trace" id="pair-instruction"></p>
+<small role="status" id="pair-feedback"></small>
+</section>
+<p id="live-error" role="alert" hidden></p>
+<details id="history" hidden><summary>运行记录 <small id="event-count"></small></summary><ol id="events"></ol></details>
+</section>
+<div id="workspace">
 <div class="row"><div><div id="meta" class="meta"></div><h1 id="title"></h1><p id="intro" class="muted"></p></div>
 <div class="actions"><button id="adopt" class="primary">采纳此方案</button><button id="export" disabled>导出 B1</button></div></div>
 <p class="note" id="status" role="status"></p>
@@ -89,6 +153,7 @@ aside pre{white-space:pre-wrap;overflow-wrap:anywhere}
 <p class="note" id="warnings"></p>
 </section>
 <aside><h2>六步证据</h2><p id="source" class="note"></p><div id="trace"></div><div id="steps"></div></aside>
+</div>
 </div>
 </main>
 <script id="records" type="application/json">__RECORDS__</script>

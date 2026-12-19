@@ -12,6 +12,7 @@ services:
     pids_limit: 64
     environment:
       MACHINA_STOCK_BRIDGE: "1"
+      MACHINA_PAIRING: "1"
       MACHINA_PUBLIC_HOST: ${MACHINA_PUBLIC_HOST:?set service hostname}
       MACHINA_TOOLS_TOKEN_FILE: /run/secrets/tools_token
       MACHINA_INVENTORY_KEY_FILE: /run/secrets/inventory_key

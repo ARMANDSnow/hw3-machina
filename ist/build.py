@@ -14,7 +14,7 @@ def single(files):
         # 本地模块按依赖顺序拼入，保留标准库。
         for node in ast.walk(ast.parse(src)):
             if isinstance(node, ast.ImportFrom) and node.module.split(".")[0] in {
-                    "scheduler", "validation", "knowledge", "workflow", "training"}:
+                    "scheduler", "validation", "knowledge", "workflow", "training", "ist"}:
                 for index in range(node.lineno-1, node.end_lineno):
                     lines[index] = ""
         sources.append("\n".join(lines))
@@ -24,7 +24,7 @@ def single(files):
 def build(out):
     out.mkdir(parents=True,exist_ok=True)
     planner = single(["scheduler/sample.py", "scheduler/engine.py", "validation/audit.py",
-                      "knowledge/__init__.py", "workflow.py", "ist/planner.py"])
+                      "knowledge/__init__.py", "workflow.py", "ist/receipt.py", "ist/planner.py"])
     (out/"machina_plan.py").write_text(planner)
     model = json.loads((ROOT/"training/model.json").read_text())
     examples = json.loads((ROOT/"training/examples.json").read_text())

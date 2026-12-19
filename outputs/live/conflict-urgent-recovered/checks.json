@@ -1,0 +1,94 @@
+{
+  "verified": true,
+  "case": "conflict",
+  "notice": false,
+  "knowledge_rules": [
+    "MX-01",
+    "MX-02",
+    "MX-03",
+    "MX-04",
+    "MX-05",
+    "MX-06",
+    "MX-07",
+    "MX-08"
+  ],
+  "late_risk": 0.9401,
+  "inventory_orders": 4,
+  "tooling_operations": 7,
+  "stages": [
+    "inspect",
+    "stock",
+    "prepare",
+    "full",
+    "options",
+    "select"
+  ],
+  "pairing": {
+    "offer_attempts": 1,
+    "offer_failures": 0,
+    "wait_failures": 1,
+    "recovered": true,
+    "turns": 3,
+    "reads": 3,
+    "chosen_observations": 1,
+    "distinct_choices": 1,
+    "owner_choose_writes": null,
+    "select_calls": 1,
+    "finish_calls": 1
+  },
+  "selected": "urgent",
+  "B0": {
+    "makespan": 960,
+    "on_time_count": 3,
+    "order_count": 3,
+    "urgent_delay": 0,
+    "original_delay": 0,
+    "change_count": 0,
+    "change_rate": 0.0,
+    "moved_minutes": 0
+  },
+  "candidates": {
+    "urgent": {
+      "makespan": 1050,
+      "on_time_count": 3,
+      "order_count": 4,
+      "urgent_delay": 0,
+      "original_delay": 90,
+      "change_count": 2,
+      "change_rate": 0.4,
+      "moved_minutes": 180
+    },
+    "protect": {
+      "makespan": 1050,
+      "on_time_count": 3,
+      "order_count": 4,
+      "urgent_delay": 60,
+      "original_delay": 0,
+      "change_count": 1,
+      "change_rate": 0.2,
+      "moved_minutes": 90
+    },
+    "stable": {
+      "makespan": 1050,
+      "on_time_count": 3,
+      "order_count": 4,
+      "urgent_delay": 450,
+      "original_delay": 0,
+      "change_count": 0,
+      "change_rate": 0.0,
+      "moved_minutes": 0
+    }
+  },
+  "B1": {
+    "makespan": 1050,
+    "on_time_count": 3,
+    "order_count": 4,
+    "urgent_delay": 0,
+    "original_delay": 90,
+    "change_count": 2,
+    "change_rate": 0.4,
+    "moved_minutes": 180
+  },
+  "scope": "ist_live_paired",
+  "dispatch": false
+}

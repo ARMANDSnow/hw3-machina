@@ -37,7 +37,7 @@ python3 -m services.client --orders WO104
 | 工装查询参数 | `{"order_ids":["WO101","WO102","WO103"]}`，急单另查 `{"order_ids":["WO104"]}` |
 | 两个入口的认证 | 远程服务使用 Authorization 请求头与 Bearer 令牌，凭据须来自授权配置，验证时不写入脚本或录屏 |
 
-容器构建上下文是 services 目录。在启用 Docker 的设备上执行 `docker build -t machina-tools:local services`。本次未部署。镜像只包含运行依赖和服务端文件，默认端口 8080，可读取 PORT。部署前须指定实际服务域名 MACHINA_PUBLIC_HOST，使用不带协议、路径或端口的完整域名。通过秘密配置注入独立的 MACHINA_TOOLS_TOKEN。仅在本地无远程部署配置时默认绑定 127.0.0.1。
+容器构建上下文是 services 目录。在启用 Docker 的设备上执行 `docker build -t machina-tools:local services`。镜像只包含运行依赖和服务端文件，默认端口 8080，可读取 PORT。部署前须指定实际服务域名 MACHINA_PUBLIC_HOST，使用不带协议、路径或端口的完整域名。通过秘密配置注入独立的 MACHINA_TOOLS_TOKEN。仅在本地无远程部署配置时默认绑定 127.0.0.1。
 
 先确认目标环境能访问服务。若使用云网关额外认证，应单独验证网关与应用的认证头兼容性。通过 VPN 从 Mac 发出的成功测试无法证明 IST 可回连个人电脑。服务未提供面向浏览器的跨域接口，建议由后端代理本机工作台请求。
 

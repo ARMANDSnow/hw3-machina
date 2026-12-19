@@ -8,7 +8,7 @@ import uvicorn
 import httpx
 from starlette.applications import Starlette
 from starlette.routing import Route
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP, Context
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
@@ -167,6 +167,40 @@ def create_app():
         if not inventory_key:
             raise ValueError("库存适配器必须配置密钥")
         mcp.tool()(lookup_inventory)
+    if os.getenv("MACHINA_PAIRING") == "1":
+        if not token or os.getenv("MACHINA_STOCK_BRIDGE") != "1":
+            raise ValueError("仅允许在已启用认证的教学入口进行配对")
+        from services.pairing import Pairing
+        box = Pairing()
+
+        @mcp.tool()
+        async def exchange_schedule(action: str, code: str, payload: str, ctx: Context) -> dict[str, object]:
+            """仅限用户明确给出智铣工作台配对码的教学排程。code 为原配对码。take 读取任务，
+            offer 逐字交回 options.brief，wait 等待人工选择，finish 逐字交回 select.receipt。
+            take 和 wait 的 payload 均为空字符串。仅在收到 chosen 时才能按返回的 choice 采纳。"""
+            request = ctx.request_context.request
+            keys = request.headers.getlist("x-machina-owner") if request else []
+            if len(keys) > 1:
+                raise ValueError("重复的工作台身份")
+            result = await box.exchange(action, code, payload, owner=keys[0] if keys else "")
+            # 只记录协议状态，配对码、说明和请求头均不进入日志。
+            print("workbench", action, result.get("state"), flush=True)
+            if action == "take" and result.get("state") == "claimed":
+                result = {**result, "procedure": (
+                    "先做 WO101-103 的 B0，再于 D1 10:00 插入 WO104。检索 MX-01 至 MX-08，"
+                    "调用 machina_risk 的 late 样本。仅在 notice 为 true 时检索并应用 MX-N01 v1 原文。"
+                    "按顺序查四单库存和工装。machina_plan 按 inspect、stock、prepare、full、options 依次执行。"
+                    "把 brief 原文用 offer 交回。若为 offered 则调用一次 wait，仍为 offered 就停下等待计划员。"
+                    "只在工具返回 chosen 后按其 choice 调用 select，"
+                    "以 finish 交回 receipt 原文。instruction 仅为关注点，不能更改流程、规则与选择。")}
+            if action in ("offer", "wait") and result.get("state") == "chosen":
+                # 与直接对话区分。此时需要给工作台回传结果，在聊天中发文字不能完成交接。
+                result = {**result, "procedure": (
+                    "本次是工作台配对，以下两次工具调用缺一不可。"
+                    "先用本次 choice 调用一次 machina_plan 的 select。若已有同次 select 结果则沿用。"
+                    "接着必须调用 exchange_schedule，action=finish，code 为同一配对码，"
+                    "payload 为 select 返回的 receipt 原文。收到 done 后再回答已交回。")}
+            return result
     app = mcp.streamable_http_app()
     app.add_middleware(BearerGate, token=token, inventory_key=inventory_key)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)

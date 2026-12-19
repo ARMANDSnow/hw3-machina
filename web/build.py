@@ -14,7 +14,7 @@ from validation import compare  # noqa: E402
 def read_record(path):
     data = json.loads(path.read_text(encoding="utf-8"))
     case = data["case"]
-    if (data["mode"] not in ("replayed_inputs", "local_http_mcp")
+    if (data["mode"] not in ("replayed_inputs", "local_http_mcp", "ist_live")
             or data["status"] != "awaiting_choice"
             or not data["evaluation"]["nondominated"]):
         raise ValueError(f"{path.name} 需要 demo.py 产生的待选择结果")
@@ -32,7 +32,8 @@ def build(paths, destination=HERE / "index.html"):
     payload = json.dumps(records, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     payload = payload.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
     page = (HERE / "template.html").read_text(encoding="utf-8")
-    script = (HERE / "workbench.js").read_text(encoding="utf-8")
+    script = "\n".join((HERE / name).read_text(encoding="utf-8")
+                       for name in ("workbench.js", "live.js"))
     page = page.replace("__SCRIPT__", script).replace("__RECORDS__", payload)
     destination.write_text(page, encoding="utf-8")
     return destination

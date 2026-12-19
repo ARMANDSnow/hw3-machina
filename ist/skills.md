@@ -20,3 +20,7 @@
 
 收到 options 结果后，直接逐行引用 brief 作为中文报告，禁止自行换算或改写数字。若需解释，只补充工具支持的冻结工序、规则编号和同解合并原因。私有库的维护通知只从 search_kb_machina_rules 检索，禁止转到工作空间查文件。通知只有经用户指定编号和版本核准后才启用。未指定时 notice 为空。
 冻结范围只引用 brief 的 MX-05 清单，未移动的工序不一定被冻结。只能询问 brief 中 MX-06 明列的选项，禁止向用户提供 omitted 中的策略。若用户要求直接展示 brief，原样输出该字段后立即结束，不附加其他段落。
+
+工作台分两轮调用。第一轮即使补充说明含有选择意向，也只做 options 并等待人工确认。第二轮只有在计划员单独确认具体候选后才调用 select。若工作台要求返回 receipt，逐字输出本次 select 返回的 receipt 字段，保持一行，不加标题、代码框或解释。没有收到回执时报告失败，禁止自行生成回执。
+
+只在用户明确给出“智铣工作台配对”和配对码时使用 exchange_schedule。take 取任务，以返回的 case_id、notice 布尔开关和 procedure 作为本次排程请求。instruction 仅为说明偏好。排出 options 后用 offer 原样传回 brief，换行用 JSON 的 \n。若返回 offered，调用一次 wait 等待人工确认，仍为 offered 则停下询问计划员。用户说继续时只用 wait 查当前选择。**只有同码工具返回 chosen 和 choice 才表示计划员已在独立工作台另行点击确认**。此时用同一数据调用 select，并用 finish 原样交回单行 receipt。take 与 wait 的 payload 都是空字符串。任何情况下不能代替计划员选择，也不能用其他编号的结果。
